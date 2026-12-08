@@ -1,35 +1,43 @@
 ---
 name: file-upload-review
-description: Decide whether a Django file-upload path is an unrestricted file upload (CWE-434) from source evidence. Use when verifying upload candidates.
+description: Validate a Semgrep candidate on a Django file-upload path from source evidence, for its CWE (CWE-434, 22, 78, 862, 918). Use when deciding whether upload candidates are supported, rejected or unresolved.
 metadata:
-  status: draft
-  owner: TBD (verification stage)
+  owner: e-moreno (verification stage)
 ---
 
-# File upload review (draft)
+# File upload review
 
-Work through the checks in order and cite a line for each conclusion.
+Decide one candidate at a time, for the CWE it carries. Cite a line for each conclusion; a conclusion
+without a line you read is not evidence.
 
-1. **Reachability.** Which route reaches the code, and which authentication or authorization runs first?
-   An upload behind `login_required` is still in scope; record the prerequisite.
-2. **Who controls the stored name.** The client (uploaded file name, a form field, a URL) or the server
-   (for example `uuid4()`). Trace the name from the request to the path that is written.
-3. **Type restriction.** Look for an extension allow-list, a content check (magic bytes, Pillow `verify()`)
-   or `FileExtensionValidator`. These are **not** effective restrictions:
-   - a denylist of extensions,
-   - a `Content-Type` sent by the client or by a server the client chooses,
-   - `form.is_valid()` on a `FileField` without validators.
-4. **Storage and serving.** Is the file written inside a directory the application serves (for example
-   `static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)`)? With which `Content-Type` and
-   `Content-Disposition` is it served?
-5. **Name safety.** Can the name contain path separators or `..` (CWE-22)? Is it used in a shell command
-   (CWE-78)? Record these as related observations, not as the upload finding.
-6. **Impact.** State only what the cited code supports, for example stored XSS from an `.html` or `.svg`
-   file served from the application's origin. Claim code execution only if the evidence shows an
-   executable location.
+## 1. Trace the input
 
-**Supported** requires (2) client control, (3) no effective restriction and (4) a retrievable location,
-each with a cited line. Anything weaker is **unresolved**, naming the missing evidence. **Rejected**
-requires a cited effective restriction or proof the path is unreachable.
+- **Entry.** Which route and view reach the code? Which authentication or authorization runs first? An
+  upload behind `login_required` is still in scope; it is a prerequisite, not a control.
+- **Who controls the value.** Follow the name, extension, content or URL from the request
+  (`request.FILES[...].name`, a form field, `request.POST`, a URL) to the line the candidate points at.
+  A value the server generates (`uuid4()`, a database ID) is not client-controlled.
 
-TODO (owner): add a Django reference for FileField validators, storage backends and safe serving.
+## 2. Check the controls that would stop it
+
+| CWE | Effective control | Not a control |
+| --- | --- | --- |
+| CWE-434 | extension or content allow-list; `FileExtensionValidator`; content check (magic bytes, Pillow `verify()`) before storing | extension denylist; client or remote `Content-Type`; `form.is_valid()` on a `FileField` without validators; checks after storing |
+| CWE-22 | `os.path.basename`, a generated name, or a check that the resolved path stays in the upload directory | joining into a fixed directory (an absolute or `../` name escapes it) |
+| CWE-78 | no shell (`subprocess` with an argument list), or `shlex.quote` on every interpolated value | string concatenation into `os.system`, `subprocess(..., shell=True)` |
+| CWE-862 | the serving route applies the same ownership or membership check as the application's own download view | `static(settings.MEDIA_URL, ...)` or a web-server alias with no check |
+| CWE-918 | host and scheme allow-list before fetching; no redirects to internal hosts | a check on the response (for example its `Content-Type`) after the request was already sent |
+
+## 3. Decide
+
+- **supported**: client-controlled input reaches the candidate's sink and no effective control runs on
+  the way. Cite the entry line, the candidate line and the sink.
+- **rejected**: an effective control from the table, a server-generated value, or an unreachable path.
+  Cite it.
+- **unresolved**: a file you needed could not be read. Name it.
+
+## 4. Impact (for the explanation, not the decision)
+
+State only what the cited code supports: for example stored XSS when an `.html` or `.svg` upload is
+served inline from the application's origin. Claim code execution only if the evidence shows an
+executable location or a command sink.

@@ -41,6 +41,13 @@ class PipelineDiagramTests(unittest.TestCase):
                 if limits.tool_calls and name != "scan":   # scan's tool budget is internal
                     self.assertIn(f"{limits.tool_calls} tool call", box)  # "1 tool call" or "30 tool calls"
 
+    def test_source_folders_match_config(self):
+        for name, settings in STAGES.items():
+            for folder in settings.source_paths:
+                with self.subTest(stage=name, folder=folder):
+                    self.assertIn(f"sees only {folder}/", stage_box(name))
+                    self.assertIn(f"{name}: only {folder}/", BOUNDARY)
+
     def test_skills_and_tools_match_config(self):
         for name, settings in STAGES.items():
             box = stage_box(name)

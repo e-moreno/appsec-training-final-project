@@ -85,10 +85,25 @@ class ReportingTests(unittest.TestCase):
             ]}),
         ]})
         self.assertTrue(reporting.check_report(invented, verifications()))
-        related = report.model_copy(update={"findings": [
-            report.findings[0].model_copy(update={"cwe": "CWE-918"}),
+        out_of_scope = report.model_copy(update={"findings": [
+            report.findings[0].model_copy(update={"cwe": "CWE-79"}),
         ]})
-        self.assertTrue(reporting.check_report(related, verifications()))
+        self.assertTrue(reporting.check_report(out_of_scope, verifications()))
+
+    def test_finding_must_keep_the_cwe_stage_3_set_on_its_decision(self):
+        report = Report.model_validate(report_data())   # F-1 is CWE-434, based on C-1
+        tagged = [v.model_copy(update={"decisions": [d.model_copy(update={"cwe": "CWE-78"}) for d in v.decisions]})
+                  for v in verifications()]
+        problems = reporting.check_report(report, tagged)
+        self.assertTrue(any("differs from its decisions' CWE" in p for p in problems), problems)
+        relabelled = report.model_copy(update={"findings": [report.findings[0].model_copy(update={"cwe": "CWE-78"})]})
+        self.assertEqual(reporting.check_report(relabelled, tagged), [])
+        for cwe in ("CWE-22", "CWE-862", "CWE-918"):        # every in-scope CWE is a valid finding
+            with self.subTest(cwe=cwe):
+                retagged = [v.model_copy(update={"decisions": [d.model_copy(update={"cwe": cwe}) for d in v.decisions]})
+                            for v in verifications()]
+                finding = report.findings[0].model_copy(update={"cwe": cwe})
+                self.assertEqual(reporting.check_report(report.model_copy(update={"findings": [finding]}), retagged), [])
 
     def test_actual_agent_reads_tool_and_returns_valid_report(self):
         model = ScriptedModel(responses=[

@@ -64,6 +64,10 @@ STAGES = {
 # the target root; .git is also left out.
 HIDDEN_FROM_AGENTS = ("AGENTS.md", "mcp_server/expected_verdicts.json")
 
+# The vulnerability class: file upload and what it leads to. The scan rules, every stage's ground truth
+# and the reporting check all use this list (tests/test_verification.py keeps them in sync).
+SCOPE_CWES = ("CWE-434", "CWE-22", "CWE-78", "CWE-862", "CWE-918")
+
 MAX_VERIFICATION_TASKS = 6
 RECURSION_LIMIT = 40
 

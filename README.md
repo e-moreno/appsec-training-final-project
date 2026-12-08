@@ -36,7 +36,7 @@ Blue stages use a model; the green stage is deterministic. Every limit shown is 
 
 1. **Discovery.** A DeepAgents agent explores the VTM source through a read-only backend and maps every route that leads to upload handling, with the full URL path, the view, the storage helpers and the relevant settings.
 2. **Semgrep scan.** Python runs the upload rules from the [`semgrep-upload-scan`](skills/semgrep-upload-scan/SKILL.md) skill on the files stage 1 reported (handler and route files, the modules of the view, storage helpers and forms, and the settings files) and joins each finding to the entry point it belongs to. Route mapping is discovery's job; anything discovery does not report is not scanned. The verification agent can call the same scanner as the `scan_uploads` tool.
-3. **Verification.** A bounded DeepAgents task per entry point re-reads the code and decides each candidate: `supported`, `rejected` or `unresolved`, citing only lines it read itself.
+3. **Verification.** Validates stage 2's candidates so that only true positives reach the report. A bounded DeepAgents task per entry point re-reads the code and decides each candidate for its CWE: `supported`, `rejected` or `unresolved`, citing only lines it read itself. Python then sets each decision's CWE from the candidate's rule and turns a `supported` decision that does not cite the candidate's location into `unresolved`. Only `supported` decisions go to reporting (`true_positives.json`); every decision stays in `decisions.json` and the report's ledger.
 4. **Reporting.** A bounded agent uses the local `verified-security-report` skill
    and read-only `get_verified_decisions` tool, then writes the report. Python
    checks complete supported-decision coverage and evidence provenance.
@@ -53,7 +53,7 @@ Each stage is a separate module with the same interface, so stages can be built 
 | --- | --- | --- | --- | --- |
 | 1. Discovery | [`workflow/stages/discovery.py`](workflow/stages/discovery.py) | [`prompts/discovery.md`](prompts/discovery.md), [`skills/upload-discovery-sweep/`](skills/upload-discovery-sweep/SKILL.md) (recall check) | TBD | From-scratch discovery prompt (sweep, route review, forward and backward tracing); Semgrep recall cross-check; tests. Not yet run against a real model |
 | 2. Semgrep scan | [`workflow/stages/scan.py`](workflow/stages/scan.py), [`workflow/tools.py`](workflow/tools.py) | [`skills/semgrep-upload-scan/`](skills/semgrep-upload-scan/SKILL.md) | e-moreno | Done: rules, lenient inventory parsing, scan, attribution, `scan_uploads` tool, tests |
-| 3. Verification | [`workflow/stages/verification.py`](workflow/stages/verification.py) | [`prompts/verification.md`](prompts/verification.md), [`skills/file-upload-review/`](skills/file-upload-review/SKILL.md) | TBD | Baseline prompt; skill is a draft |
+| 3. Verification | [`workflow/stages/verification.py`](workflow/stages/verification.py) | [`prompts/verification.md`](prompts/verification.md), [`skills/file-upload-review/`](skills/file-upload-review/SKILL.md) | e-moreno | Five-CWE prompt and skill; Python validation (CWE from the rule, supported must cite the candidate); only true positives passed on; skipped groups recorded; tests. Not yet run against a real model |
 | 4. Reporting | [`workflow/stages/reporting.py`](workflow/stages/reporting.py), [`workflow/reporting_agent.py`](workflow/reporting_agent.py) | [`prompts/reporting.md`](prompts/reporting.md), [`verified-security-report`](skills/verified-security-report/SKILL.md) | TBD | Bounded report agent, decision snapshot tool, coverage checks, detailed Markdown and explicit fallback |
 | Shared harness | [`workflow/harness.py`](workflow/harness.py), [`workflow/contracts.py`](workflow/contracts.py), [`workflow/run_workflow.py`](workflow/run_workflow.py) | | all | Done and tested |
 
@@ -87,7 +87,7 @@ skills/
     SKILL.md                         When and how to use it; what each rule finds; blind spots
     rules/                           Rule pack (8 rules, CWE-434, 78, 22, 862, 918) and its annotated tests
     scripts/scan_uploads.py          Lenient inventory parsing, scoped scan, attribution (stdlib only)
-  file-upload-review/                Verification checklist skill (draft)
+  file-upload-review/                Verification method per CWE (what supported, rejected and unresolved require)
   upload-discovery-sweep/            Stage 1 recall check: 11 site-finding rules over the whole repo,
                                      compared with a discovery inventory (never shown to the agent)
 fixtures/
@@ -135,9 +135,10 @@ Each run writes `<output dir>/<run id>/`:
 | --- | --- |
 | `record.json` | Configuration (model, target and workflow commits, hashes of prompts, skills and rules), and for every stage: status, error category, model and tool calls, lines read, token usage, time and the **raw final model message** |
 | `inventory.json`, `candidates.json`, `decisions.json` | Each stage's validated output; reusable with `--inventory` / `--candidates` |
+| `true_positives.json` | The supported decisions only: what reporting receives |
 | `report.json`, `report.md` | The report; `report.md` falls back to a decision table if the reporting stage fails |
 
-**Stop rules:** a failed discovery or scan stops the run. Each verification task fails on its own without stopping the others. Reporting runs if at least one decision exists.
+**Stop rules:** a failed discovery or scan stops the run. Each verification task fails on its own without stopping the others; groups beyond the sixth are recorded as `skipped`. Reporting runs if at least one verification task succeeded, and receives only the supported decisions.
 
 **Failure categories** in the record: `incomplete_stage`, `invalid_output`, `unsupported_reference` (cited lines the stage did not read), `unauthorized_tool`, `tool_limit`, `model_limit`, `deadline`, `graph_limit`, `execution_failure` (provider errors and timeouts), `missing_or_duplicate_decisions`, `unsupported_finding`; stage 2 adds `rules_failed`, `invalid_inventory`, `empty_scope`, `semgrep_missing`, `semgrep_error`, `timeout`, `tool_limit`, `outside_scope`, `not_python`, `not_found`.
 

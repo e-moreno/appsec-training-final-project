@@ -9,7 +9,8 @@ Every run writes <output-dir>/<run-id>/: record.json (all stage records), one JS
 artifact (reusable with --inventory / --candidates), and report.md.
 
 Stop rules (design §2): discovery or scan failing stops the run; each verification task fails on
-its own; reporting runs if at least one decision exists and falls back to a plain report.
+its own; reporting runs if at least one verification task succeeded, receives only the supported
+decisions (true_positives.json), and falls back to a plain report.
 """
 
 import argparse
@@ -185,9 +186,16 @@ def run(args):
     if stop_after == ORDER.index("verification"):
         return done("complete")
 
+    # Only the true positives (supported decisions) go to reporting. decisions.json, the scores and the
+    # report's decision ledger keep every decision.
+    confirmed = verification.true_positives(verifications)
+    save(folder, "true_positives.json", [v.model_dump(mode="json") for v in confirmed])
+    print(f"  true positives passed to reporting: {sum(len(v.decisions) for v in confirmed)} of "
+          f"{sum(len(v.decisions) for v in verifications)} decisions")
+
     # 4. Reporting
     entry_points = [e.model_dump(mode="json") for e in inventory.entry_points]
-    report, stage_record = reporting.run(ctx, verifications, entry_points)
+    report, stage_record = reporting.run(ctx, confirmed, entry_points)
     record["stages"].append(stage_record)
     stage_line(stage_record)
     if report is not None:

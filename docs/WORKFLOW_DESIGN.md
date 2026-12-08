@@ -125,37 +125,30 @@ class ScanCandidates(StrictModel):
 
 | | |
 | --- | --- |
-| Job | Independently re-read the code for one entry point and its candidates and decide each one: `supported`, `rejected` or `unresolved`. |
-| Agent | Same read-only backend and tools as stage 1, plus `scan_uploads` restricted to rerunning the pack on one file. Skills: `file-upload-review` (new) and `django-security`. |
+| Job | Validate stage 2's candidates so only true positives reach the report: independently re-read the code for one entry point and its candidates and decide each one, for the CWE of the rule that found it: `supported`, `rejected` or `unresolved`. |
+| Agent | Same read-only backend and tools as stage 1, plus `scan_uploads` restricted to rerunning the pack on one file. Skills: `file-upload-review`, `semgrep-upload-scan` and `django-security`. |
 | Grouping | One task per entry point (all its candidates together), so the agent reads the view and helpers once. Config-only candidates go with the entry point they affect. |
 | Limits (Python) | Per task: ≤ 3 model calls, ≤ 8 tool calls, ≤ 130 s. Per run: ≤ 6 tasks. |
-| Output | `VerificationArtifact`: Exercise 08's `Decision` rules (one per candidate), plus `related_observations`. |
+| Output | `VerificationArtifact`: Exercise 08's `Decision` rules (one per candidate, plus a `cwe` Python sets), and `related_observations` for issues outside the five CWEs. Stage 4 receives only the supported decisions (`true_positives.json`). |
 
-The `Decision` contract is reused unchanged: a settled decision must cite evidence, a `supported` decision cites the candidate location and has no unresolved assumptions, an `unresolved` decision names what is unknown.
+The `Decision` contract keeps Exercise 08's rules (a settled decision must cite evidence, a `supported` decision has no unresolved assumptions, an `unresolved` decision names what is unknown) and adds `cwe`, which Python sets from the candidate's rule metadata so the model cannot relabel a finding.
 
-**`file-upload-review` skill checklist (what "supported" requires):**
+**`file-upload-review` skill:** for each candidate, trace the client input to the candidate's sink, then look for the control that would stop it for that CWE. The skill has a table of effective and ineffective controls per CWE (for example an extension allow-list for CWE-434, `basename` for CWE-22, an argument list instead of a shell for CWE-78, the download view's membership check for CWE-862, a host allow-list for CWE-918). Supported = client-controlled input reaches the sink with no effective control, with the entry, the candidate line and the sink cited. Rejected = a cited effective control, a server-generated value or an unreachable path. Unresolved = a file that could not be read, named.
 
-1. **Who can reach it:** authentication and authorization on the route (an upload behind `login_required` is still in scope; record the prerequisite).
-2. **Who controls the stored name:** the client (file name, form field, URL) or the server (UUID).
-3. **Type restriction:** an extension allow-list, content checks (magic bytes, Pillow `verify()`), or `FileExtensionValidator`. A denylist, a client-sent `Content-Type`, or `form.is_valid()` on a `FileField` without validators is **not** a restriction.
-4. **Where it is stored and how it is served:** inside a served directory, from the application's origin, and with which `Content-Type` / `Content-Disposition`.
-5. **Name safety:** path separators or `..` in the name (CWE-22), and shell use of the name (record as a related observation, not the finding).
-6. **Impact under the evidence:** for example stored XSS from `.html` or `.svg` served by the app, overwriting files, or code execution only if the evidence shows an executable location. No impact claim beyond what the cited code shows.
+**Python checks (`workflow/stages/verification.py`):** schema; exactly one decision per candidate ID in the task (else the task fails); every citation covered by a read **in this task** (independent re-read); each decision's `cwe` set from the candidate's rule; a `supported` decision that does not cite the candidate's location becomes `unresolved` and the task record lists it under `downgraded`; groups beyond the sixth get a `skipped` task record. `true_positives()` then keeps only the supported decisions for stage 4.
 
-Supported = (2) client-controlled and (3) no effective restriction and (4) stored where it can be retrieved, each with a cited line. Anything weaker is `unresolved` with the missing evidence named.
+### 5.4 Stage 4 · Reporting (DeepAgents, one read-only decision tool)
 
-**Python checks:** schema; exactly one decision per candidate ID in the task; every citation covered by a read **in this task** (independent re-read). The prompt asks supported decisions to cite the candidate location, but Python does not check it yet.
-
-### 5.4 Stage 4 · Reporting (model, no tools)
+Details in [REPORTING.md](REPORTING.md).
 
 | | |
 | --- | --- |
-| Job | Turn decisions into the course [security assessment](https://github.com/absoluteappsec/nextgen/blob/main/docs/final-group-project/TEMPLATES.md#security-assessment) format. |
-| Model | One call with the `security-report` skill, no tools. Input: entry points, supported and unresolved decisions, related observations. Rejected decisions are listed by Python, not sent for rewriting. |
-| Limits | ≤ 2 model calls, ≤ 120 s. |
-| Output | `Report` JSON (one finding per supported decision: claim, location, evidence, prerequisites, impact, status, remediation); Python renders `report.md`. |
+| Job | Turn the true positives into the course [security assessment](https://github.com/absoluteappsec/nextgen/blob/main/docs/final-group-project/TEMPLATES.md#security-assessment) format. |
+| Agent | Bounded DeepAgents agent with no source access. Tool `get_verified_decisions`: a read-only snapshot of this run's supported decisions (≤ 64 IDs, 64 KiB). Skill: `verified-security-report`. Input: entry points, the catalog of supported decisions, related observations. |
+| Limits | ≤ 2 model calls, ≤ 1 tool call, ≤ 120 s. |
+| Output | `Report` JSON (findings with title, CWE, severity, endpoint, evidence, prerequisites, impact, remediation); Python renders `report.md` with the findings and the full decision ledger, including rejected and unresolved decisions. |
 
-**Python checks:** every reported finding maps to exactly one supported decision; evidence references are copied from the decision, not new; no finding for a rejected decision. If this stage fails, Python renders a plain table from the decisions so the run still produces a report.
+**Python checks:** every supported decision is reported exactly once and was read through the tool; each finding's CWE is in scope and equals its decisions' CWE; evidence references are copied from the decisions, not new. If this stage fails, Python renders a plain table from the decisions so the run still produces a report.
 
 ## 6. Custom tool · `scan_uploads`
 

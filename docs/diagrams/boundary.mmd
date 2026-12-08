@@ -9,7 +9,7 @@ flowchart LR
 
   subgraph REACH["What the agent can reach"]
     direction TB
-    SRC["<b>/</b> · read-only copy of VTM<br/>ls, read_file, glob, grep<br/>without AGENTS.md,<br/>mcp_server/expected_verdicts.json, .git"]
+    SRC["<b>/</b> · read-only copy of VTM<br/>(discovery: only taskManager/)<br/>ls, read_file, glob, grep<br/>without AGENTS.md,<br/>mcp_server/expected_verdicts.json, .git"]
     SKILLS["<b>/skills/</b> · read-only<br/>only this stage's skills"]
     TOOL["<b>scan_uploads</b> · verification only<br/>≤6 .py files inside VTM per call<br/>fixed rules · no shell · 60 s · --metrics=off"]
     DECISIONS["<b>get_verified_decisions</b> · reporting only<br/>read-only snapshot of this run's decisions<br/>≤64 IDs · 64 KiB · no source access"]

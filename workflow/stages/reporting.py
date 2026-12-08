@@ -3,6 +3,7 @@
 from collections import Counter
 from time import perf_counter
 
+from ..config import SCOPE_CWES
 from ..contracts import Report, VerificationArtifact
 from ..harness import finish, new_record
 from ..reporting_agent import run_reporting_agent
@@ -20,8 +21,13 @@ def check_report(report: Report, verifications: list[VerificationArtifact]):
         problems.append("Finding IDs must be unique")
     for finding in report.findings:
         used.update(finding.decision_ids)
-        if finding.cwe != "CWE-434":
-            problems.append(f"{finding.id}: related CWEs belong in observations, not CWE-434 findings")
+        if finding.cwe not in SCOPE_CWES:
+            problems.append(f"{finding.id}: {finding.cwe} is outside the scope {list(SCOPE_CWES)}")
+        # Stage 3 sets each decision's CWE from its rule; a finding must keep it, not relabel it.
+        mismatched = [cid for cid in finding.decision_ids if cid in supported
+                      and supported[cid].cwe is not None and supported[cid].cwe != finding.cwe]
+        if mismatched:
+            problems.append(f"{finding.id}: CWE {finding.cwe} differs from its decisions' CWE {mismatched}")
         unknown = [cid for cid in finding.decision_ids if cid not in supported]
         if unknown:
             problems.append(f"{finding.id}: not based on supported decisions {unknown}")

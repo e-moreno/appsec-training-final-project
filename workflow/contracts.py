@@ -90,6 +90,9 @@ class ScanCandidates(StrictModel):
 
 class Decision(StrictModel):
     candidate_id: NonBlank
+    # Set by Python from the candidate's Semgrep rule (stage 3), never by the model: the CWE this
+    # decision confirms or rejects. Reporting must use it for the finding.
+    cwe: Annotated[str, StringConstraints(pattern=r"^CWE-[1-9][0-9]*$")] | None = None
     outcome: Literal["supported", "rejected", "unresolved"]
     explanation: NonBlank
     evidence: list[SourceRef]
@@ -107,7 +110,8 @@ class Decision(StrictModel):
 
 
 class RelatedObservation(StrictModel):
-    """Issues on the upload path outside CWE-434 (SSRF, command injection, IDOR). Not scored."""
+    """Issues seen on the upload path that are outside config.SCOPE_CWES (for example SQL injection or
+    IDOR). In-scope weaknesses are decisions, not observations. Not scored."""
     cwe: Annotated[str, StringConstraints(pattern=r"^CWE-[1-9][0-9]*$")]
     description: NonBlank
     evidence: list[SourceRef] = Field(min_length=1)
