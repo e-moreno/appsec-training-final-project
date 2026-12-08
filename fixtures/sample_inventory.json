@@ -1,0 +1,172 @@
+{
+  "status": "complete",
+  "entry_points": [
+    {
+      "id": "EP-1",
+      "full_path": "/taskManager/<project_id>/upload/",
+      "methods": [
+        "POST"
+      ],
+      "view": "taskManager.views.upload",
+      "input_kind": "multipart_file",
+      "route_evidence": [
+        {
+          "file": "taskManager/urls.py",
+          "start_line": 28,
+          "end_line": 28
+        },
+        {
+          "file": "taskManager/taskManager_urls.py",
+          "start_line": 15,
+          "end_line": 16
+        }
+      ],
+      "handler_evidence": [
+        {
+          "file": "taskManager/views.py",
+          "start_line": 251,
+          "end_line": 304
+        }
+      ],
+      "storage_helpers": [
+        "taskManager.misc.store_uploaded_file"
+      ],
+      "auth_controls": [
+        {
+          "description": "login_required on the view",
+          "source": {
+            "file": "taskManager/views.py",
+            "start_line": 251,
+            "end_line": 251
+          }
+        },
+        {
+          "description": "Caller must be assigned to the project",
+          "source": {
+            "file": "taskManager/views.py",
+            "start_line": 261,
+            "end_line": 261
+          }
+        }
+      ],
+      "forms": [
+        "taskManager.forms.ProjectFileForm"
+      ]
+    },
+    {
+      "id": "EP-2",
+      "full_path": "/taskManager/<project_id>/upload/",
+      "methods": [
+        "POST"
+      ],
+      "view": "taskManager.views.upload",
+      "input_kind": "url_fetch",
+      "route_evidence": [
+        {
+          "file": "taskManager/urls.py",
+          "start_line": 28,
+          "end_line": 28
+        },
+        {
+          "file": "taskManager/taskManager_urls.py",
+          "start_line": 15,
+          "end_line": 16
+        }
+      ],
+      "handler_evidence": [
+        {
+          "file": "taskManager/views.py",
+          "start_line": 263,
+          "end_line": 277
+        }
+      ],
+      "storage_helpers": [
+        "taskManager.misc.store_url_data"
+      ],
+      "auth_controls": [
+        {
+          "description": "login_required on the view",
+          "source": {
+            "file": "taskManager/views.py",
+            "start_line": 251,
+            "end_line": 251
+          }
+        }
+      ],
+      "forms": [
+        "taskManager.forms.ProjectFileForm"
+      ]
+    },
+    {
+      "id": "EP-3",
+      "full_path": "/taskManager/profile/<user_id>",
+      "methods": [
+        "POST"
+      ],
+      "view": "taskManager.views.profile_by_id",
+      "input_kind": "multipart_file",
+      "route_evidence": [
+        {
+          "file": "taskManager/urls.py",
+          "start_line": 28,
+          "end_line": 28
+        },
+        {
+          "file": "taskManager/taskManager_urls.py",
+          "start_line": 33,
+          "end_line": 34
+        }
+      ],
+      "handler_evidence": [
+        {
+          "file": "taskManager/views.py",
+          "start_line": 787,
+          "end_line": 836
+        }
+      ],
+      "storage_helpers": [
+        "taskManager.misc.store_uploaded_img"
+      ],
+      "auth_controls": [
+        {
+          "description": "login_required on the view; no check that user_id is the caller",
+          "source": {
+            "file": "taskManager/views.py",
+            "start_line": 787,
+            "end_line": 789
+          }
+        }
+      ],
+      "forms": [
+        "taskManager.forms.ProfileForm"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "description": "MEDIA_ROOT and MEDIA_URL",
+      "source": {
+        "file": "taskManager/settings.py",
+        "start_line": 145,
+        "end_line": 146
+      }
+    },
+    {
+      "description": "MEDIA_ROOT served by the application",
+      "source": {
+        "file": "taskManager/urls.py",
+        "start_line": 41,
+        "end_line": 41
+      }
+    },
+    {
+      "description": "TemporaryFileUploadHandler",
+      "source": {
+        "file": "taskManager/settings.py",
+        "start_line": 100,
+        "end_line": 101
+      }
+    }
+  ],
+  "missing_information": []
+}

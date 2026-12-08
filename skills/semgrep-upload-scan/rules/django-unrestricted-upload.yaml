@@ -1,0 +1,155 @@
+rules:
+  # 1. Views: a client-controlled file name or extension reaches the filesystem or a storage helper
+  #    without an allow-list check guarding the write.
+  - id: django-upload-client-controlled-filename
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A file name or extension taken from the request reaches a file write or storage call
+      without an allow-list check on the extension or content. An attacker can choose
+      the stored name and type (for example .html, .svg or .py), which enables stored XSS from
+      the media origin, overwriting files, or code execution if the directory is executable.
+      Generate the stored name on the server (for example uuid4()), allow-list extensions and
+      verify the content type, and serve uploads from a separate origin with Content-Disposition.
+    metadata:
+      cwe: "CWE-434: Unrestricted Upload of File with Dangerous Type"
+      owasp: "A04:2021 - Insecure Design"
+      category: security
+      confidence: MEDIUM
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html
+        - https://docs.djangoproject.com/en/stable/ref/validators/#fileextensionvalidator
+    pattern-sources:
+      - pattern: request.FILES
+      - pattern: request.POST
+      - pattern: request.GET
+      - pattern: request.data
+    pattern-sanitizers:
+      - pattern: django.utils.text.get_valid_filename(...)
+      - pattern: get_valid_filename(...)
+      - pattern: uuid.uuid4(...)
+      # A call to a dedicated upload validator cleans its argument for the rest of the function.
+      # Django's form.is_valid() is deliberately not included: a FileField without validators
+      # accepts any type, so is_valid() says nothing about the file's extension or content.
+      - by-side-effect: true
+        patterns:
+          - pattern: $VALIDATOR($UPLOAD, ...)
+          - metavariable-regex:
+              metavariable: $VALIDATOR
+              regex: (?i)^(\w+\.)*(is_)?(allowed|valid(ate)?|check|verify|safe)_?\w*(upload|file|ext(ension)?|type|mime|image|content)\w*$
+          - focus-metavariable: $UPLOAD
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              # Only the destination name/path counts; tainted file content is expected.
+              - patterns:
+                  - pattern: os.path.join(..., $DEST, ...)
+                  - focus-metavariable: $DEST
+              - patterns:
+                  - pattern: open($DEST, "=~/[wax]/", ...)
+                  - focus-metavariable: $DEST
+              - patterns:
+                  - pattern: $STORAGE.save($DEST, ...)
+                  - focus-metavariable: $DEST
+              - patterns:
+                  - pattern-either:
+                      - pattern: shutil.$MOVE($SRC, $DEST, ...)
+                      - pattern: os.rename($SRC, $DEST)
+                      - pattern: os.replace($SRC, $DEST)
+                  - focus-metavariable: $DEST
+              # Project-specific storage helpers, e.g. VTM's store_uploaded_file / store_uploaded_img.
+              # Their first argument is the stored name (or source URL).
+              - patterns:
+                  - pattern: $HELPER($DEST, ...)
+                  - metavariable-regex:
+                      metavariable: $HELPER
+                      regex: (?i)^(\w+\.)?(store|save|write|handle|persist)_?\w*(file|upload|img|image|data|media)\w*$
+                  - focus-metavariable: $DEST
+          # Not a finding when the write is guarded by an allow-list or a validator.
+          - pattern-not-inside: |
+              if <... $X in $ALLOWED ...>:
+                ...
+          - pattern-not-inside: |
+              if <... $X not in $ALLOWED ...>:
+                ...
+              ...
+
+  # 2. Storage helpers: a name parameter is joined into the upload path with no sanitization.
+  #    Catches helpers in another module (VTM's misc.py), which rule 1 cannot follow.
+  - id: django-upload-helper-unsanitized-name
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Storage helper '$FUNC' builds the destination path from its '$PARAM' parameter without
+      sanitizing or allow-listing it. If callers pass a client-supplied file name, the client
+      controls the stored file's name, extension and location. Check the callers of '$FUNC'.
+    metadata:
+      cwe: "CWE-434: Unrestricted Upload of File with Dangerous Type"
+      category: security
+      confidence: LOW
+    pattern-sources:
+      - patterns:
+          - pattern-inside: |
+              def $FUNC(..., $PARAM, ...):
+                ...
+          - metavariable-regex:
+              metavariable: $FUNC
+              regex: (?i).*(store|save|upload|write|handle|persist).*
+          - metavariable-regex:
+              metavariable: $PARAM
+              regex: (?i)^(title|name|filename|file_name|fname|upload_name)$
+          - pattern: $PARAM
+    pattern-sanitizers:
+      - pattern: get_valid_filename(...)
+      - pattern: django.utils.text.get_valid_filename(...)
+      - pattern: os.path.basename(...)
+      - pattern: secure_filename(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: os.path.join(...)
+              - pattern: open($PATH, "=~/[wax]/", ...)
+              - pattern: $STORAGE.save(...)
+              - pattern: shutil.$MOVE(...)
+          - pattern-not-inside: |
+              if <... $X in $ALLOWED ...>:
+                ...
+          - pattern-not-inside: |
+              if <... $X not in $ALLOWED ...>:
+                ...
+              ...
+
+  # 3. Forms and models: a FileField with no validators accepts any type.
+  - id: django-filefield-without-validators
+    languages: [python]
+    severity: WARNING
+    message: >-
+      This FileField has no validators, so Django accepts any file type and extension. Add
+      FileExtensionValidator(allowed_extensions=[...]) and a content check, or validate in clean().
+    metadata:
+      cwe: "CWE-434: Unrestricted Upload of File with Dangerous Type"
+      category: security
+      confidence: LOW
+    patterns:
+      - pattern-either:
+          - pattern: forms.FileField(...)
+          - pattern: models.FileField(...)
+      - pattern-not: $M.FileField(..., validators=$V, ...)
+
+  # 4. Configuration: uploaded media is served by the application itself.
+  - id: django-media-served-from-app-origin
+    languages: [python]
+    severity: INFO
+    message: >-
+      MEDIA_ROOT is served by the application under MEDIA_URL. Uploaded .html or .svg files will be
+      served from the application's own origin, so an unrestricted upload becomes stored XSS. Serve
+      user uploads from a separate domain, or force Content-Disposition: attachment.
+    metadata:
+      cwe: "CWE-434: Unrestricted Upload of File with Dangerous Type"
+      category: security
+      confidence: LOW
+    pattern-either:
+      - pattern: static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+      - pattern: serve(..., document_root=settings.MEDIA_ROOT, ...)

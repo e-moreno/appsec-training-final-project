@@ -1,0 +1,145 @@
+{
+  "candidates": [
+    {
+      "id": "C-1",
+      "entry_point_id": "EP-1",
+      "rule_id": "django-filefield-without-validators",
+      "severity": "WARNING",
+      "message": "This FileField has no validators, so Django accepts any file type and extension. Add FileExtensionValidator(allowed_extensions=[...]) and a content check, or validate in clean().",
+      "location": {
+        "file": "taskManager/forms.py",
+        "start_line": 68,
+        "end_line": 68
+      },
+      "related": []
+    },
+    {
+      "id": "C-2",
+      "entry_point_id": "EP-1",
+      "rule_id": "django-upload-helper-unsanitized-name",
+      "severity": "WARNING",
+      "message": "Storage helper 'store_uploaded_file' builds the destination path from its 'title' parameter without sanitizing or allow-listing it. If callers pass a client-supplied file name, the client controls the stored file's name, extension and location. Check the callers of 'store_uploaded_file'.",
+      "location": {
+        "file": "taskManager/misc.py",
+        "start_line": 21,
+        "end_line": 21
+      },
+      "related": []
+    },
+    {
+      "id": "C-3",
+      "entry_point_id": "EP-1",
+      "rule_id": "django-upload-client-controlled-filename",
+      "severity": "ERROR",
+      "message": "A file name or extension taken from the request reaches a file write or storage call without an allow-list check on the extension or content. An attacker can choose the stored name and type (for example .html, .svg or .py), which enables stored XSS from the media origin, overwriting files, or code execution if the directory is executable. Generate the stored name on the server (for example uuid4()), allow-list extensions and verify the content type, and serve uploads from a separate origin with Content-Disposition.",
+      "location": {
+        "file": "taskManager/views.py",
+        "start_line": 282,
+        "end_line": 282
+      },
+      "related": [
+        {
+          "file": "taskManager/misc.py",
+          "start_line": 21,
+          "end_line": 21
+        }
+      ]
+    },
+    {
+      "id": "C-4",
+      "entry_point_id": "EP-2",
+      "rule_id": "django-filefield-without-validators",
+      "severity": "WARNING",
+      "message": "This FileField has no validators, so Django accepts any file type and extension. Add FileExtensionValidator(allowed_extensions=[...]) and a content check, or validate in clean().",
+      "location": {
+        "file": "taskManager/forms.py",
+        "start_line": 68,
+        "end_line": 68
+      },
+      "related": []
+    },
+    {
+      "id": "C-5",
+      "entry_point_id": "EP-2",
+      "rule_id": "django-upload-helper-unsanitized-name",
+      "severity": "WARNING",
+      "message": "Storage helper 'store_url_data' builds the destination path from its 'name' parameter without sanitizing or allow-listing it. If callers pass a client-supplied file name, the client controls the stored file's name, extension and location. Check the callers of 'store_url_data'.",
+      "location": {
+        "file": "taskManager/misc.py",
+        "start_line": 60,
+        "end_line": 60
+      },
+      "related": []
+    },
+    {
+      "id": "C-6",
+      "entry_point_id": "EP-3",
+      "rule_id": "django-filefield-without-validators",
+      "severity": "WARNING",
+      "message": "This FileField has no validators, so Django accepts any file type and extension. Add FileExtensionValidator(allowed_extensions=[...]) and a content check, or validate in clean().",
+      "location": {
+        "file": "taskManager/forms.py",
+        "start_line": 85,
+        "end_line": 85
+      },
+      "related": []
+    },
+    {
+      "id": "C-7",
+      "entry_point_id": "EP-3",
+      "rule_id": "django-upload-helper-unsanitized-name",
+      "severity": "WARNING",
+      "message": "Storage helper 'store_uploaded_img' builds the destination path from its 'title' parameter without sanitizing or allow-listing it. If callers pass a client-supplied file name, the client controls the stored file's name, extension and location. Check the callers of 'store_uploaded_img'.",
+      "location": {
+        "file": "taskManager/misc.py",
+        "start_line": 41,
+        "end_line": 41
+      },
+      "related": []
+    },
+    {
+      "id": "C-8",
+      "entry_point_id": "EP-3",
+      "rule_id": "django-upload-client-controlled-filename",
+      "severity": "ERROR",
+      "message": "A file name or extension taken from the request reaches a file write or storage call without an allow-list check on the extension or content. An attacker can choose the stored name and type (for example .html, .svg or .py), which enables stored XSS from the media origin, overwriting files, or code execution if the directory is executable. Generate the stored name on the server (for example uuid4()), allow-list extensions and verify the content type, and serve uploads from a separate origin with Content-Disposition.",
+      "location": {
+        "file": "taskManager/views.py",
+        "start_line": 821,
+        "end_line": 821
+      },
+      "related": [
+        {
+          "file": "taskManager/misc.py",
+          "start_line": 41,
+          "end_line": 41
+        }
+      ]
+    },
+    {
+      "id": "C-9",
+      "entry_point_id": null,
+      "rule_id": "django-media-served-from-app-origin",
+      "severity": "INFO",
+      "message": "MEDIA_ROOT is served by the application under MEDIA_URL. Uploaded .html or .svg files will be served from the application's own origin, so an unrestricted upload becomes stored XSS. Serve user uploads from a separate domain, or force Content-Disposition: attachment.",
+      "location": {
+        "file": "taskManager/urls.py",
+        "start_line": 41,
+        "end_line": 41
+      },
+      "related": []
+    }
+  ],
+  "scanned_files": [
+    "taskManager/views.py",
+    "taskManager/misc.py",
+    "taskManager/forms.py",
+    "taskManager/settings.py",
+    "taskManager/urls.py",
+    "taskManager/taskManager_urls.py"
+  ],
+  "warnings": [],
+  "scan_errors": 0,
+  "rules_sha256": "ccb5c37ae76614966a8d4dc2f9307ece6a3ecdd351e31c832488a15e8c749dd9",
+  "semgrep_version": "1.188.0"
+}
