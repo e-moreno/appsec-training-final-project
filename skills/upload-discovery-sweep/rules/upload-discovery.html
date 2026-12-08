@@ -1,0 +1,12 @@
+<!-- Test cases for upload-discovery.yaml (generic rules). -->
+<!-- ruleid: upload-entry-template-form -->
+<form method="post" enctype="multipart/form-data">
+    <!-- ruleid: upload-entry-template-form -->
+    <input id="id_file" name="file" type="file" />
+    <!-- ok: upload-entry-template-form -->
+    <input id="id_title" name="title" type="text" />
+</form>
+<script>
+    // ruleid: upload-entry-js-formdata
+    const body = new FormData(document.querySelector('form'));
+</script>

@@ -1,0 +1,149 @@
+# File upload DISCOVERY rules: stage 1 recall cross-check (skills/upload-discovery-sweep).
+#
+# These rules find candidate sites, NOT vulnerabilities. They aim to catch every
+# site, accepting some noise: the agent / reviewer decides what each hit means.
+#
+# Conventions (CI depends on these, keep them stable):
+#   - Rule ids never change once published; add new rules instead of renaming.
+#   - metadata.group is one of: entry | indirect | sink | serve
+#   - severity is always INFO; this stage never fails a build by itself.
+#   - Every rule has at least one "ruleid:" case in upload-discovery.py / .html
+#     (run: semgrep --test --metrics=off skills/upload-discovery-sweep/rules/).
+
+rules:
+  # ---------------------------------------------------------------- entry
+  - id: upload-entry-request-files
+    languages: [python]
+    severity: INFO
+    message: "Upload entry point: request.FILES is read here."
+    metadata: {group: entry, kind: multipart}
+    pattern: $REQ.FILES
+
+  - id: upload-entry-file-field
+    languages: [python]
+    severity: INFO
+    message: "Upload entry point: a form, model or serializer declares a file/image field."
+    metadata: {group: entry, kind: field}
+    pattern-either:
+      - pattern: $MOD.FileField(...)
+      - pattern: $MOD.ImageField(...)
+      - pattern: FileField(...)
+      - pattern: ImageField(...)
+
+  - id: upload-entry-api-parser
+    languages: [python]
+    severity: INFO
+    message: "Upload entry point: API view accepts multipart or raw file bodies."
+    metadata: {group: entry, kind: api}
+    pattern-either:
+      - pattern: MultiPartParser
+      - pattern: FileUploadParser
+      - pattern: $MOD.MultiPartParser
+      - pattern: $MOD.FileUploadParser
+
+  - id: upload-entry-template-form
+    languages: [generic]
+    paths: {include: ["*.html"]}
+    severity: INFO
+    message: "Upload entry point: template has a multipart form or a file input."
+    metadata: {group: entry, kind: template}
+    pattern-either:
+      - pattern: enctype="multipart/form-data"
+      - pattern: enctype='multipart/form-data'
+      - pattern: type="file"
+      - pattern: type='file'
+
+  - id: upload-entry-js-formdata
+    languages: [generic]
+    paths: {include: ["*.html", "*.js"]}
+    severity: INFO
+    message: "Upload entry point: client-side code builds a FormData body."
+    metadata: {group: entry, kind: javascript}
+    pattern: new FormData(...)
+
+  # ------------------------------------------------------------- indirect
+  - id: upload-indirect-url-fetch
+    languages: [python]
+    severity: INFO
+    message: "Indirect upload: the server fetches a URL. Check whether the response is saved as a file."
+    metadata: {group: indirect, kind: url_import}
+    pattern-either:
+      - pattern: requests.$METHOD(...)
+      - pattern: urllib.request.urlopen(...)
+      - pattern: urllib.request.urlretrieve(...)
+      - pattern: httpx.$METHOD(...)
+
+  # ----------------------------------------------------------------- sink
+  - id: upload-sink-file-write
+    languages: [python]
+    severity: INFO
+    message: "Storage sink: data is written to disk here."
+    metadata: {group: sink, kind: write}
+    pattern-either:
+      - patterns:
+          - pattern: open($PATH, $MODE, ...)
+          - metavariable-regex:
+              metavariable: $MODE
+              regex: ^['"][^'"]*[wax][^'"]*['"]$
+      - patterns:
+          - pattern: open($PATH, ..., mode=$MODE, ...)
+          - metavariable-regex:
+              metavariable: $MODE
+              regex: ^['"][^'"]*[wax][^'"]*['"]$
+      - pattern: $P.write_bytes(...)
+      - pattern: $P.write_text(...)
+      - pattern: default_storage.save(...)
+      - pattern: $UPLOAD.chunks()
+
+  - id: upload-sink-fs-operation
+    languages: [python]
+    severity: INFO
+    message: "Storage sink: shell or filesystem operation. Check whether it touches uploaded files or names."
+    metadata: {group: sink, kind: fs_operation}
+    pattern-either:
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+      - pattern: subprocess.$FUNC(...)
+      - pattern: shutil.$FUNC(...)
+      - pattern: os.rename(...)
+      - pattern: os.replace(...)
+      - pattern: os.makedirs(...)
+      - pattern: os.mkdir(...)
+      - pattern: os.chmod(...)
+
+  - id: upload-sink-media-root
+    languages: [python]
+    severity: INFO
+    message: "Storage location: MEDIA_ROOT is defined or used here."
+    metadata: {group: sink, kind: media_root}
+    pattern-either:
+      - pattern: settings.MEDIA_ROOT
+      - pattern: MEDIA_ROOT = $VALUE
+
+  # ---------------------------------------------------------------- serve
+  - id: upload-serve-media
+    languages: [python]
+    severity: INFO
+    message: "Serving: stored files are exposed or returned to clients here."
+    metadata: {group: serve, kind: http}
+    pattern-either:
+      - pattern: static(settings.MEDIA_URL, ...)
+      - pattern: settings.MEDIA_URL
+      - pattern: MEDIA_URL = $VALUE
+      - pattern: FileResponse(...)
+      - pattern: django.views.static.serve
+      - pattern: mimetypes.guess_type(...)
+      - pattern: $RESP['Content-Disposition'] = $VALUE
+
+  - id: upload-serve-file-read
+    languages: [python]
+    severity: INFO
+    message: "Serving: a file is opened for reading. Check whether it is a stored upload."
+    metadata: {group: serve, kind: read}
+    pattern-either:
+      - pattern: open($PATH)
+      - patterns:
+          - pattern: open($PATH, $MODE, ...)
+          - metavariable-regex:
+              metavariable: $MODE
+              regex: ^['"]rb?['"]$

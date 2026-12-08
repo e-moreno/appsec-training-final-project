@@ -32,7 +32,7 @@ Each stage is a separate module with the same interface, so stages can be built 
 
 | Stage | Module | Prompt / skill | Owner | Status |
 | --- | --- | --- | --- | --- |
-| 1. Discovery | [`workflow/stages/discovery.py`](workflow/stages/discovery.py) | [`prompts/discovery.md`](prompts/discovery.md) | TBD | Baseline prompt; runs on the shared harness |
+| 1. Discovery | [`workflow/stages/discovery.py`](workflow/stages/discovery.py) | [`prompts/discovery.md`](prompts/discovery.md), [`skills/upload-discovery-sweep/`](skills/upload-discovery-sweep/SKILL.md) (recall check) | TBD | From-scratch discovery prompt (sweep, route review, forward and backward tracing); Semgrep recall cross-check; tests. Not yet run against a real model |
 | 2. Semgrep scan | [`workflow/stages/scan.py`](workflow/stages/scan.py), [`workflow/tools.py`](workflow/tools.py) | [`skills/semgrep-upload-scan/`](skills/semgrep-upload-scan/SKILL.md) | e-moreno | Done: rules, lenient inventory parsing, scan, attribution, `scan_uploads` tool, tests |
 | 3. Verification | [`workflow/stages/verification.py`](workflow/stages/verification.py) | [`prompts/verification.md`](prompts/verification.md), [`skills/file-upload-review/`](skills/file-upload-review/SKILL.md) | TBD | Baseline prompt; skill is a draft |
 | 4. Reporting | [`workflow/stages/reporting.py`](workflow/stages/reporting.py) | [`prompts/reporting.md`](prompts/reporting.md), course `security-report` skill | TBD | Baseline prompt; Python checks and fallback report done |
@@ -66,6 +66,8 @@ skills/
     rules/                           Rule pack (8 rules, CWE-434, 78, 22, 862, 918) and its annotated tests
     scripts/scan_uploads.py          Lenient inventory parsing, scoped scan, attribution (stdlib only)
   file-upload-review/                Verification checklist skill (draft)
+  upload-discovery-sweep/            Stage 1 recall check: 11 site-finding rules over the whole repo,
+                                     compared with a discovery inventory (never shown to the agent)
 fixtures/
   sample_inventory.json              Hand-checked discovery output for VTM
   sample_candidates.json             Stage 2 output for that inventory
@@ -76,10 +78,10 @@ tests/                               Offline tests with a scripted model; live S
 
 Requirements: [Semgrep](https://semgrep.dev/docs/getting-started/) (tested with 1.188.0, the free engine, no login needed) and Python 3.12. The workflow uses the course's virtual environment (DeepAgents 0.7.1, LangChain 1.3) and its model setup, so set up `nextgen` first by following its README.
 
-Clone the target and the course repository next to this one:
+VTM is a git submodule at `vtm/`, pinned to a fixed commit. Check it out, and clone the course repository next to this one:
 
 ```console
-git clone https://github.com/redpointsec/vtm.git ../vtm
+git submodule update --init vtm
 git clone https://github.com/absoluteappsec/nextgen.git ../nextgen
 ```
 
@@ -87,7 +89,7 @@ Run the commands below from this repository's root. Use the course environment's
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `VTM_DIR` | `../vtm` | Target repository |
+| `VTM_DIR` | `vtm/` (submodule), else `../vtm` | Target repository |
 | `NEXTGEN_DIR` | `../nextgen` | Course repository |
 | `WORKFLOW_MODEL` | `deepseek-v4.1-flash-1017` | Model for every model stage |
 | `WORKFLOW_OUTPUT_DIR` | `../nextgen/scripts/exercise-00a/results/final-project` | Run folders (the course's git-ignored results folder, as the brief asks) |
@@ -118,8 +120,9 @@ Each run writes `<output dir>/<run id>/`:
 ## Tests
 
 ```console
-python -m unittest discover -s tests -t .                       # 25 tests, no API calls
+python -m unittest discover -s tests -t .                       # 60 tests, no API calls
 semgrep --test --metrics=off skills/semgrep-upload-scan/rules/   # rules: 8/8
+semgrep --test --metrics=off skills/upload-discovery-sweep/rules/   # discovery rules: 11/11
 python skills/semgrep-upload-scan/scripts/scan_uploads.py --test # same, through the skill
 ```
 
@@ -127,12 +130,20 @@ The harness tests check that a stage completes after reading and citing correctl
 - a citation outside the lines it read
 - an answer with no reads
 - a tool the stage isn't allowed
-- a batch of tool calls over budget
+- a batch of tool calls over budget (none of it runs; the stage gets one answer turn without tools and the record sets `budget_overrun`)
 - an `incomplete` status
 - invalid JSON
 - a read outside the repository
 
 ## Semgrep rules
+
+Two rule packs with different jobs. Stage 2's pack (below) finds **vulnerabilities** in the files discovery reports. The [`upload-discovery-sweep`](skills/upload-discovery-sweep/SKILL.md) pack finds upload **sites** across the whole repository and checks discovery's recall:
+
+```console
+python skills/upload-discovery-sweep/scripts/sweep.py --repo ../vtm --inventory <run>/inventory.json --out sweep.json
+```
+
+On VTM with the sample inventory, 10 of 11 Python entry and indirect hits are accounted for. The remaining hit is the MCP tool's URL fetch, which is outside the URLconf.
 
 ### Upload vulnerabilities · `skills/semgrep-upload-scan/rules/django-unrestricted-upload.yaml`
 

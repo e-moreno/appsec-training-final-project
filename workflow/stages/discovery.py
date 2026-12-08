@@ -1,12 +1,18 @@
-"""Stage 1 · Discovery (DeepAgents). Owner: TBD.
+"""Stage 1 · Discovery (DeepAgents).
 
-Explores the target with read-only file tools and maps every route that leads to upload handling.
-Output: contracts.UploadInventory.
+Explores the target from scratch with read-only file tools and maps every route that leads to upload
+handling, plus storage and serving. Output: contracts.UploadInventory.
 
-TODO (owner):
-  * Tune prompts/discovery.md against the answer key (docs/WORKFLOW_DESIGN.md §9.1).
-  * Decide whether to expose the course route inventory script as a tool.
-  * Add post-checks beyond the harness (e.g. every view in handler_evidence exists).
+The prompt (prompts/discovery.md) is generic and names no target files or bugs. The budget comes from
+config.STAGES["discovery"] and is passed in the task, so the prompt never hard-codes numbers.
+
+Recall cross-check (outside the agent): skills/upload-discovery-sweep/ runs Semgrep site-finding rules
+over the whole repository and lists hits in files the inventory never cites.
+
+TODO:
+  * Block answer keys in the backend (AGENTS.md, CLAUDE.md, mcp_server/expected_verdicts.json); today
+    only the prompt asks the agent not to read them.
+  * Post-check from the record: every core sweep term was grepped and every URLconf was read.
 """
 
 from ..config import STAGES
@@ -14,16 +20,22 @@ from ..contracts import UploadInventory
 from ..harness import run_agent_stage
 from . import RunContext
 
+SETTINGS = STAGES["discovery"]
+
 
 def run(ctx: RunContext):
     payload = {
-        "assignment": "Map every route in this Django application that leads to file upload handling.",
+        "assignment": "Find every place a file, file content or filename enters this Django application, "
+                      "and trace each to storage and serving.",
         "repository_root": "/",
         "root_urlconf": ctx.settings.root_urlconf,
-        "in_scope": "Views that read request.FILES, use upload parsers, or fetch a file to store it; the storage "
-                    "helpers they call; MEDIA_ROOT, MEDIA_URL and how media is served.",
+        "budget": {
+            "tool_calls": SETTINGS.limits.tool_calls,
+            "model_turns": SETTINGS.limits.model_calls,
+            "note": "Your last turn has no tools. Issue several tool calls per turn.",
+        },
     }
     return run_agent_stage(
-        "discovery", STAGES["discovery"], UploadInventory,
+        "discovery", SETTINGS, UploadInventory,
         model=ctx.model, repo_dir=ctx.repo_dir, payload=payload,
     )
