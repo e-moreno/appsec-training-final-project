@@ -3,6 +3,11 @@
 **Target:** Vulnerable Task Manager, `scripts/exercise-08/repo` at commit `3bafac5`, clean working tree.
 **Scope:** the file upload vulnerability class only. Upload, storage, and serving of uploaded files, including the profile picture upload. Other classes (SQL injection, command injection outside uploads, SSRF) are not scored.
 
+## Scope
+
+- **Scored: CWE-434 (unrestricted file upload) only.** That is K4 among the known entries, plus the safe entries S1 to S3.
+- **Not scored:** K1, K2, K3 and K5 are CWE-78, CWE-22 and CWE-862. They stay in this key as related observations.
+
 ## How to score
 
 - A candidate matches an entry when it cites the same file, a line within 3 lines of the location, and the same CWE.

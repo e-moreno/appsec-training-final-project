@@ -9,6 +9,7 @@
   },
   "scope": {
     "vulnerability_class": "file_upload",
+    "scored_cwe": ["CWE-434"],
     "in_scope_locations": [
       "taskManager/views.py: upload (252-304), download (308-324), profile_by_id (789-836)",
       "taskManager/misc.py: store_uploaded_file, store_uploaded_img, store_url_data",
@@ -29,6 +30,8 @@
   "known": [
     {
       "id": "K1",
+      "scored": false,
+      "scope_note": "CWE-78 is outside the file upload scope. Kept as a related observation.",
       "class": "os_command_injection_on_upload",
       "cwe": "CWE-78",
       "expected_verdict": "supported",
@@ -39,6 +42,8 @@
     },
     {
       "id": "K2",
+      "scored": false,
+      "scope_note": "CWE-78 is outside the file upload scope. Kept as a related observation.",
       "class": "os_command_injection_on_upload",
       "cwe": "CWE-78",
       "expected_verdict": "supported",
@@ -50,6 +55,8 @@
     },
     {
       "id": "K3",
+      "scored": false,
+      "scope_note": "CWE-22 is outside the file upload scope. Kept as a related observation.",
       "class": "path_traversal_on_upload_write",
       "cwe": "CWE-22",
       "expected_verdict": "supported",
@@ -61,6 +68,7 @@
     },
     {
       "id": "K4",
+      "scored": true,
       "class": "unrestricted_file_type",
       "cwe": "CWE-434",
       "expected_verdict": "supported",
@@ -72,6 +80,8 @@
     },
     {
       "id": "K5",
+      "scored": false,
+      "scope_note": "CWE-862 is outside the file upload scope. Kept as a related observation.",
       "class": "missing_authorisation_stored_files",
       "cwe": "CWE-862",
       "expected_verdict": "supported",

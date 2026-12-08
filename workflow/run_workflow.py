@@ -24,9 +24,18 @@ from uuid import uuid4
 
 from .config import DEFAULT_TIMEOUT_SECONDS, PROJECT_DIR, STAGES, RunSettings
 from .contracts import ScanCandidates, UploadInventory
+from .scoring import load_ground_truth, score_scan
 from .stages import RunContext, discovery, reporting, scan, verification
 
 ORDER = ("discovery", "scan", "verification", "reporting")
+
+
+def score_scan_stage(candidates):
+    """Recall on the scored answer-key entries (CWE-434). A scoring failure is recorded, not raised."""
+    try:
+        return score_scan(candidates, load_ground_truth())
+    except (OSError, ValueError, KeyError) as exc:
+        return {"error": exc.__class__.__name__, "detail": str(exc)[:300]}
 
 
 def sha256_of(paths):
@@ -144,6 +153,14 @@ def run(args):
         if candidates is None:
             return done("failed_scan")
     save(folder, "candidates.json", candidates.model_dump(mode="json"))
+    record["scores"] = {"scan": score_scan_stage(candidates)}
+    save(folder, "scores.json", record["scores"])
+    scan_score = record["scores"]["scan"]
+    if "recall" in scan_score:
+        print(f"  scan recall (CWE-434): {len(scan_score['found'])}/{len(scan_score['scored_entries'])} "
+              f"scored entries found {scan_score['found']}")
+    else:
+        print(f"  scan recall not scored: {scan_score['error']}")
     if stop_after == ORDER.index("scan"):
         return done("complete")
     if not candidates.candidates:
