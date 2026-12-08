@@ -10,8 +10,6 @@ Recall cross-check (outside the agent): skills/upload-discovery-sweep/ runs Semg
 over the whole repository and lists hits in files the inventory never cites.
 
 TODO:
-  * Block answer keys in the backend (AGENTS.md, CLAUDE.md, mcp_server/expected_verdicts.json); today
-    only the prompt asks the agent not to read them.
   * Post-check from the record: every core sweep term was grepped and every URLconf was read.
 """
 
