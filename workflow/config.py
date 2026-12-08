@@ -48,8 +48,9 @@ STAGES = {
         prompt="verification.md",
     ),
     "reporting": StageSettings(
-        limits=StageLimits(model_calls=2, tool_calls=0, seconds=120),
-        skills=("security-report",),
+        limits=StageLimits(model_calls=2, tool_calls=1, seconds=120),
+        tools=("get_verified_decisions",),
+        skills=("verified-security-report",),
         prompt="reporting.md",
     ),
 }

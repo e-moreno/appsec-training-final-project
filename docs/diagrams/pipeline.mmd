@@ -1,0 +1,32 @@
+%% Workflow pipeline: four stages, the contract each hands on, and the Python check that guards it.
+%% Numbers must match workflow/config.py (checked by tests/test_diagrams.py).
+%% Blue = model stage (DeepAgents); green = deterministic (Python + Semgrep, no model).
+flowchart LR
+  VTM[("VTM source<br/>read-only copy,<br/>answer files hidden")]
+
+  subgraph RUN["Every run saves record.json (configuration, each stage's output, tool calls, failures, tokens, time) and scores.json (each stage scored against fixtures/ground-truth/stage1–4)"]
+    direction LR
+    D1["<b>1 · Discovery</b><br/>DeepAgents agent<br/>tools: ls, read_file, glob, grep<br/>skills: application-discovery,<br/>django-security<br/>8 model calls · 30 tool calls · 420 s<br/><br/><i>Python check: valid UploadInventory,<br/>cited lines were read</i>"]
+    D2["<b>2 · Semgrep scan</b><br/>No model · semgrep-upload-scan skill<br/>rule tests must pass<br/>8 rules: CWE-434, 22, 78, 862, 918<br/>scan only the files discovery<br/>reported (≤25)<br/>attach findings to entry points · 120 s<br/><br/><i>Python check: valid ScanCandidates,<br/>unusable references become warnings</i>"]
+    D3["<b>3 · Verification</b><br/>One DeepAgents task per<br/>entry point (≤6)<br/>tools: file tools + scan_uploads<br/>skills: file-upload-review,<br/>semgrep-upload-scan, django-security<br/>3 model calls · 8 tool calls · 130 s per task<br/><br/><i>Python check: one decision per candidate,<br/>cited lines were read in this task</i>"]
+    D4["<b>4 · Reporting</b><br/>DeepAgents agent, no source access<br/>tool: get_verified_decisions<br/>(this run's decisions only)<br/>skill: verified-security-report<br/>2 model calls · 1 tool call · 120 s<br/><br/><i>Python check: each supported decision<br/>reported once, read through the tool,<br/>evidence copied, never new</i>"]
+    D1 -- "UploadInventory<br/>upload routes, views,<br/>helpers, forms, settings" --> D2
+    D2 -- "ScanCandidates<br/>C-1…C-n<br/>per entry point" --> D3
+    D3 -- "Decisions<br/>supported / rejected /<br/>unresolved" --> D4
+  end
+
+  VTM --> D1
+  D4 --> REPORT[["report.md"]]
+  D4 -. "check fails" .-> FALLBACK[["report.md as a plain<br/>table of decisions"]]
+  D1 -. "fails" .-> STOP(("run<br/>stops"))
+  D2 -. "fails" .-> STOP
+
+  classDef model fill:#dbeafe,stroke:#1e40af,color:#0f172a,text-align:left
+  classDef det fill:#dcfce7,stroke:#166534,color:#0f172a,text-align:left
+  classDef out fill:#f1f5f9,stroke:#475569,color:#0f172a
+  classDef stop fill:#fee2e2,stroke:#b91c1c,color:#0f172a
+  class D1,D3,D4 model
+  class D2 det
+  class VTM,REPORT,FALLBACK out
+  class STOP stop
+  style RUN fill:#ffffff,stroke:#94a3b8,stroke-dasharray:4 3,color:#334155

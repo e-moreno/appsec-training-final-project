@@ -1,0 +1,40 @@
+%% Safety boundary: every tool call passes through Python before it reaches anything.
+%% Numbers must match workflow/config.py, skills/semgrep-upload-scan/scripts/scan_uploads.py and
+%% workflow/reporting_tool.py
+%% (checked by tests/test_diagrams.py).
+flowchart LR
+  AGENT["DeepAgents agent<br/>(the model)<br/>proposes tool calls"]
+
+  CHECKS{{"<b>Python harness</b><br/>enforces every limit; the prompt enforces none<br/><br/>Budgets per stage: model calls, tool calls, deadline<br/>Remaining budget shown every turn<br/>An over-budget batch runs none of its calls<br/>Last turn gets no tools<br/>Tool allow-list: any other tool stops the stage<br/>Output: strict JSON contract, citations must be<br/>lines read in this stage"}}
+
+  subgraph REACH["What the agent can reach"]
+    direction TB
+    SRC["<b>/</b> · read-only copy of VTM<br/>ls, read_file, glob, grep<br/>without AGENTS.md,<br/>mcp_server/expected_verdicts.json, .git"]
+    SKILLS["<b>/skills/</b> · read-only<br/>only this stage's skills"]
+    TOOL["<b>scan_uploads</b> · verification only<br/>≤6 .py files inside VTM per call<br/>fixed rules · no shell · 60 s · --metrics=off"]
+    DECISIONS["<b>get_verified_decisions</b> · reporting only<br/>read-only snapshot of this run's decisions<br/>≤64 IDs · 64 KiB · no source access"]
+  end
+
+  subgraph BLOCKED["Out of reach: no tool is offered"]
+    direction TB
+    B1["Web or HTTP access"]
+    B2["Writing or editing files"]
+    B3["Shell or running code"]
+    B4["Running VTM"]
+    B5["Files that list the answers"]
+  end
+
+  AGENT -- "every tool call" --> CHECKS
+  CHECKS -- "allowed" --> REACH
+  CHECKS -- "rejected or never offered" --x BLOCKED
+
+  classDef model fill:#dbeafe,stroke:#1e40af,color:#0f172a
+  classDef gate fill:#fef9c3,stroke:#a16207,color:#0f172a
+  classDef ok fill:#dcfce7,stroke:#166534,color:#0f172a
+  classDef no fill:#fee2e2,stroke:#b91c1c,color:#0f172a
+  class AGENT model
+  class CHECKS gate
+  class SRC,SKILLS,TOOL,DECISIONS ok
+  class B1,B2,B3,B4,B5 no
+  style REACH fill:#ffffff,stroke:#166534,color:#166534
+  style BLOCKED fill:#ffffff,stroke:#b91c1c,color:#b91c1c
