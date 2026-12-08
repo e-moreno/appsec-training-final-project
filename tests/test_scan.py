@@ -148,20 +148,27 @@ class LiveScanTests(unittest.TestCase):
         ctx = RunContext(settings=RunSettings())
         artifact, record = scan_stage.run(ctx, json.loads(SAMPLE.read_text()))
         self.assertEqual(record["status"], "complete", record)
-        self.assertIn("4/4", record["rule_tests"])
+        self.assertIn("8/8", record["rule_tests"])
         self.assertIsInstance(artifact, ScanCandidates)
         self.assertNotIn("taskManager/models.py", artifact.scanned_files)
         found = {(c.entry_point_id, c.rule_id, c.location.file, c.location.start_line) for c in artifact.candidates}
         expected = {
-            ("EP-1", "django-upload-client-controlled-filename", "taskManager/views.py", 282),
-            ("EP-1", "django-upload-helper-unsanitized-name", "taskManager/misc.py", 21),
             ("EP-1", "django-filefield-without-validators", "taskManager/forms.py", 68),
+            ("EP-1", "django-upload-helper-path-traversal", "taskManager/misc.py", 21),
+            ("EP-1", "django-upload-helper-unsanitized-name", "taskManager/misc.py", 21),
+            ("EP-1", "django-upload-helper-os-system-command", "taskManager/misc.py", 24),
+            ("EP-1", "django-upload-url-ssrf", "taskManager/views.py", 269),
+            ("EP-1", "django-upload-client-controlled-filename", "taskManager/views.py", 282),
             ("EP-2", "django-filefield-without-validators", "taskManager/forms.py", 68),
+            ("EP-2", "django-upload-helper-path-traversal", "taskManager/misc.py", 60),
             ("EP-2", "django-upload-helper-unsanitized-name", "taskManager/misc.py", 60),
-            ("EP-3", "django-upload-client-controlled-filename", "taskManager/views.py", 821),
-            ("EP-3", "django-upload-helper-unsanitized-name", "taskManager/misc.py", 41),
             ("EP-3", "django-filefield-without-validators", "taskManager/forms.py", 85),
+            ("EP-3", "django-upload-helper-path-traversal", "taskManager/misc.py", 41),
+            ("EP-3", "django-upload-helper-unsanitized-name", "taskManager/misc.py", 41),
+            ("EP-3", "django-upload-helper-os-system-command", "taskManager/misc.py", 44),
+            ("EP-3", "django-upload-client-controlled-filename", "taskManager/views.py", 821),
             (None, "django-media-served-from-app-origin", "taskManager/urls.py", 41),
+            (None, "django-media-served-without-auth", "taskManager/urls.py", 41),
         }
         self.assertEqual(found, expected)
         receipt = next(c for c in artifact.candidates if c.location.start_line == 282)
@@ -171,12 +178,12 @@ class LiveScanTests(unittest.TestCase):
         text = "Inventory follows.\n```json\n" + SAMPLE.read_text() + "\n```"
         artifact, record = scan_stage.run(RunContext(settings=RunSettings()), text, check_rules=False)
         self.assertEqual(record["status"], "complete", record)
-        self.assertEqual(len(artifact.candidates), 9)
+        self.assertEqual(len(artifact.candidates), 16)
 
     def test_tool_scans_requested_files(self):
         result = json.loads(make_scan_tool(VTM).invoke({"paths": ["taskManager/misc.py"]}))
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(sorted(f["location"]["start_line"] for f in result["findings"]), [21, 41, 60])
+        self.assertEqual(sorted(f["location"]["start_line"] for f in result["findings"]), [21, 21, 24, 41, 41, 44, 60, 60])
 
 
 if __name__ == "__main__":

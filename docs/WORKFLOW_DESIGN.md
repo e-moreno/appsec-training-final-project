@@ -44,7 +44,7 @@
 | --- | --- | --- |
 | Stage harness: call, tool and time limits; strict output parsing; citation checks | `nextgen/scripts/exercise-08/agent_workflow.py` (`StagePolicy`, `parse_output`, `covered`, `observed_reads`) | *exists*, adapt |
 | Read-only repository access (`ls`, `read_file`, `glob`, `grep`) with a `/skills/` mount | `nextgen/scripts/exercise-08/sast_scope.py` (`ReadOnlySourceBackend`, `local_source_backend`) | *exists*, reuse |
-| Skill: `semgrep-upload-scan` (rule pack, 4 rules, CWE-434; the scan script; all Semgrep calls) | [`skills/semgrep-upload-scan/`](../skills/semgrep-upload-scan/SKILL.md) | **done** (built for this project) |
+| Skill: `semgrep-upload-scan` (rule pack, 8 rules, CWE-434, 78, 22, 862, 918; the scan script; all Semgrep calls) | [`skills/semgrep-upload-scan/`](../skills/semgrep-upload-scan/SKILL.md) | **done** (built for this project) |
 | Skills: `application-discovery`, `django-security`, `security-report` | `nextgen/scripts/exercise-01a/skills/`, `nextgen/scripts/extras/exercise-23/skills/` | *exists*, reuse |
 | Skill: `file-upload-review` (verification checklist, §5.3) | `skills/file-upload-review/SKILL.md` | **new** |
 | Custom tool: `scan_uploads` (bounded Semgrep wrapper, §6) | `workflow/tools.py`, loads the skill script | **done** |

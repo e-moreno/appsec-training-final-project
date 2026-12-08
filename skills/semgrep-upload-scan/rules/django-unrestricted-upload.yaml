@@ -153,3 +153,133 @@ rules:
     pattern-either:
       - pattern: static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
       - pattern: serve(..., document_root=settings.MEDIA_ROOT, ...)
+
+  # 5. Storage helpers: a name parameter reaches a shell command (os.system "mv ..."), so the client
+  #    can inject shell syntax into the stored name. Same sources and sanitizers as rule 2.
+  - id: django-upload-helper-os-system-command
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Storage helper '$FUNC' puts its '$PARAM' parameter into a shell command. A client-supplied file
+      name can inject shell syntax (for example "; rm -rf" or "$(...)"). Use shutil.move, or pass the
+      arguments as a list with shell=False, and allow-list the name.
+    metadata:
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+      category: security
+      confidence: MEDIUM
+    pattern-sources:
+      - patterns:
+          - pattern-inside: |
+              def $FUNC(..., $PARAM, ...):
+                ...
+          - metavariable-regex:
+              metavariable: $FUNC
+              regex: (?i).*(store|save|upload|write|handle|persist).*
+          - metavariable-regex:
+              metavariable: $PARAM
+              regex: (?i)^(title|name|filename|file_name|fname|upload_name)$
+          - pattern: $PARAM
+    pattern-sanitizers:
+      - pattern: get_valid_filename(...)
+      - pattern: django.utils.text.get_valid_filename(...)
+      - pattern: os.path.basename(...)
+      - pattern: secure_filename(...)
+      - pattern: shlex.quote(...)
+    pattern-sinks:
+      - pattern-either:
+          - pattern: os.system(...)
+          - pattern: os.popen(...)
+          - patterns:
+              - pattern: subprocess.$F(..., shell=True, ...)
+
+  # 6. Storage helpers: a name parameter is joined into a path and written (directory traversal).
+  #    Same sources and sanitizers as rule 2; the finding is the path, not the file type.
+  - id: django-upload-helper-path-traversal
+    mode: taint
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Storage helper '$FUNC' writes to a path built from its '$PARAM' parameter without sanitizing it.
+      A client-supplied name with '../' or an absolute path can write outside the upload directory,
+      and an absolute name replaces the directory entirely (os.path.join). Use a server-generated name
+      or os.path.basename, and check the resolved path stays under the upload root.
+    metadata:
+      cwe: "CWE-22: Improper Limitation of a Pathname to a Restricted Directory"
+      category: security
+      confidence: MEDIUM
+    pattern-sources:
+      - patterns:
+          - pattern-inside: |
+              def $FUNC(..., $PARAM, ...):
+                ...
+          - metavariable-regex:
+              metavariable: $FUNC
+              regex: (?i).*(store|save|upload|write|handle|persist).*
+          - metavariable-regex:
+              metavariable: $PARAM
+              regex: (?i)^(title|name|filename|file_name|fname|upload_name)$
+          - pattern: $PARAM
+    pattern-sanitizers:
+      - pattern: get_valid_filename(...)
+      - pattern: django.utils.text.get_valid_filename(...)
+      - pattern: os.path.basename(...)
+      - pattern: secure_filename(...)
+    pattern-sinks:
+      - pattern-either:
+          - pattern: os.path.join(...)
+          - pattern: open($PATH, "=~/[wax]/", ...)
+          - pattern: $STORAGE.save(...)
+          - pattern: shutil.$MOVE(...)
+          - pattern: os.rename(...)
+          - pattern: os.replace(...)
+
+  # 7. Configuration: uploaded media is served without an access check. Same pattern as rule 4,
+  #    reported as missing authorisation (CWE-862) rather than upload type.
+  - id: django-media-served-without-auth
+    languages: [python]
+    severity: WARNING
+    message: >-
+      MEDIA_ROOT is served directly under MEDIA_URL, so the project membership check used by the download
+      view is skipped. Anyone with a file's URL can read it. Serve uploads through a view that checks
+      membership, or disable the static() route outside DEBUG.
+    metadata:
+      cwe: "CWE-862: Missing Authorization"
+      category: security
+      confidence: MEDIUM
+    pattern-either:
+      - pattern: static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+      - pattern: serve(..., document_root=settings.MEDIA_ROOT, ...)
+
+  # 8. Upload URL fetch: a client-supplied URL is fetched by the server (SSRF). This is the URL branch
+  #    of an upload, so it is in scope for this workflow.
+  - id: django-upload-url-ssrf
+    mode: taint
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A URL from the request is fetched by the server ('$SINK') with no allow-list of hosts or schemes.
+      An attacker can point it at internal services or cloud metadata endpoints. Allow-list the scheme
+      and host, block private address ranges, and do not follow redirects to other hosts.
+    metadata:
+      cwe: "CWE-918: Server-Side Request Forgery (SSRF)"
+      category: security
+      confidence: MEDIUM
+    pattern-sources:
+      - pattern: request.POST.get(...)
+      - pattern: request.GET.get(...)
+      - pattern: request.POST[...]
+      - pattern: request.GET[...]
+      - pattern: request.data.get(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: requests.get($URL, ...)
+              - pattern: requests.post($URL, ...)
+              - pattern: urllib.request.urlopen($URL, ...)
+              - pattern: httpx.get($URL, ...)
+          - focus-metavariable: $URL
+          # A host or scheme check before the fetch means the URL is allow-listed.
+          - pattern-not-inside: |
+              if <... $X in $ALLOWED ...>:
+                ...

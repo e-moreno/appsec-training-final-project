@@ -1,23 +1,54 @@
 {
   "schema_version": 1,
   "stage": "scan",
-  "description": "Expected Semgrep candidates for stage 2 (scan), scoped to CWE-434. Scored on recall: a scored entry counts as found when a candidate is in the same file within 3 lines of one of its locations.",
+  "description": "Expected Semgrep candidates for stage 2 (scan). Scope: file upload and the vulnerabilities it leads to. Scored on recall per entry. A candidate matches an entry when its rule's CWE (rule metadata) equals the entry's CWE and its location is within 3 lines.",
   "target": {
     "application": "Vulnerable Task Manager",
     "commit": "3bafac5"
   },
   "scope": {
     "vulnerability_class": "file_upload",
-    "scored_cwe": ["CWE-434"]
+    "scored_cwe": ["CWE-434", "CWE-78", "CWE-22", "CWE-862", "CWE-918"]
   },
   "scoring": {
     "unit": "entry",
     "line_tolerance": 3,
-    "match_on": ["file", "lines"],
-    "found": "at least one candidate matches one of the entry's locations",
+    "match_on": ["file", "lines", "cwe"],
+    "candidate_cwe": "rule metadata.cwe in skills/semgrep-upload-scan/rules/django-unrestricted-upload.yaml",
+    "found": "a candidate with the same CWE matches one of the entry's locations",
     "unmatched_candidates": "listed, not counted as false alarms. Stage 3 decides them."
   },
   "scored": [
+    {
+      "id": "K1",
+      "cwe": "CWE-78",
+      "locations": [
+        {"file": "taskManager/misc.py", "start_line": 24, "end_line": 29}
+      ],
+      "summary": "The stored name is POST name plus the client file extension (views.py:280-282), concatenated into an os.system mv command in store_uploaded_file.",
+      "expected_candidate_rules": []
+    },
+    {
+      "id": "K2",
+      "cwe": "CWE-78",
+      "locations": [
+        {"file": "taskManager/misc.py", "start_line": 44, "end_line": 49},
+        {"file": "taskManager/views.py", "start_line": 821, "end_line": 821}
+      ],
+      "summary": "The profile picture filename is request.FILES['picture'].name, passed to the same os.system mv pattern in store_uploaded_img.",
+      "expected_candidate_rules": []
+    },
+    {
+      "id": "K3",
+      "cwe": "CWE-22",
+      "locations": [
+        {"file": "taskManager/misc.py", "start_line": 21, "end_line": 21},
+        {"file": "taskManager/misc.py", "start_line": 41, "end_line": 41},
+        {"file": "taskManager/misc.py", "start_line": 60, "end_line": 60}
+      ],
+      "summary": "The name is not normalised in store_uploaded_file, store_uploaded_img and store_url_data. os.path.join and open() can write outside the upload directory, and an absolute name replaces it.",
+      "expected_candidate_rules": []
+    },
     {
       "id": "K4",
       "cwe": "CWE-434",
@@ -27,14 +58,26 @@
         {"file": "taskManager/forms.py", "start_line": 85, "end_line": 85},
         {"file": "taskManager/views.py", "start_line": 821, "end_line": 821}
       ],
-      "summary": "No allow-list on extension or content. FileField has no validators (forms.py:68). The extension comes from the client file name (views.py:280).",
+      "summary": "No allow-list on extension or content, for project files (ProjectFileForm, views.py:280) or profile pictures (ProfileForm, views.py:821).",
       "expected_candidate_rules": ["django-filefield-without-validators", "django-upload-client-controlled-filename"]
+    },
+    {
+      "id": "K5",
+      "cwe": "CWE-862",
+      "locations": [
+        {"file": "taskManager/urls.py", "start_line": 41, "end_line": 41}
+      ],
+      "summary": "static() serves MEDIA_URL because DEBUG is true. The media route skips the membership check used in download (views.py:314). Files are served inline without Content-Disposition.",
+      "expected_candidate_rules": []
+    },
+    {
+      "id": "K6",
+      "cwe": "CWE-918",
+      "locations": [
+        {"file": "taskManager/views.py", "start_line": 269, "end_line": 269}
+      ],
+      "summary": "The URL upload branch fetches a client-supplied URL with requests.get and no host or scheme allow-list (SSRF).",
+      "expected_candidate_rules": ["django-upload-url-ssrf"]
     }
-  ],
-  "not_scored": [
-    {"id": "K1", "cwe": "CWE-78", "reason": "Outside the file upload scope. Related observation."},
-    {"id": "K2", "cwe": "CWE-78", "reason": "Outside the file upload scope. Related observation."},
-    {"id": "K3", "cwe": "CWE-22", "reason": "Outside the file upload scope. Related observation."},
-    {"id": "K5", "cwe": "CWE-862", "reason": "Outside the file upload scope. Related observation."}
   ]
 }

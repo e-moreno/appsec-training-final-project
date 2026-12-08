@@ -82,15 +82,16 @@ def validator_guard(request):
 
 def store_uploaded_file(title, uuid, uploaded_file):
     upload_dir_path = settings.MEDIA_ROOT + '/' + uuid
-    # ruleid: django-upload-helper-unsanitized-name
+    # ruleid: django-upload-helper-unsanitized-name, django-upload-helper-path-traversal
     destination_path = os.path.join(upload_dir_path, title)
+    # ruleid: django-upload-helper-os-system-command
     os.system("mv " + uploaded_file.temporary_file_path() + " " + destination_path)
     return destination_path
 
 
 def store_url_data(url, uuid, name, _file):
     upload_dir_path = settings.MEDIA_ROOT + '/' + uuid
-    # ruleid: django-upload-helper-unsanitized-name
+    # ruleid: django-upload-helper-unsanitized-name, django-upload-helper-path-traversal
     with open("%s/%s" % (upload_dir_path, name), 'wb') as f:
         f.write(_file)
 
@@ -125,5 +126,57 @@ class Attachment(models.Model):
 # ---- Rule 4: configuration ---------------------------------------------------------
 
 urlpatterns = []
-# ruleid: django-media-served-from-app-origin
+# ruleid: django-media-served-from-app-origin, django-media-served-without-auth
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+
+# ---- Rule 5: shell command built from a storage helper's name -------------------------
+
+def store_with_shell_safe(title, uuid, uploaded_file):
+    destination_path = os.path.join("/media", get_valid_filename(title))
+    # ok: django-upload-helper-os-system-command
+    os.system("mv " + uploaded_file.temporary_file_path() + " " + destination_path)
+
+
+def store_with_shell_quoted(title, uuid, uploaded_file):
+    # shlex.quote stops shell injection, but '../' still reaches the path, so the path rules flag it.
+    # ruleid: django-upload-helper-unsanitized-name, django-upload-helper-path-traversal
+    destination_path = os.path.join("/media", shlex.quote(title))
+    # ok: django-upload-helper-os-system-command
+    os.system("mv " + uploaded_file.temporary_file_path() + " " + destination_path)
+
+
+# ---- Rule 6: path traversal in a storage helper ------------------------------------------
+
+def store_by_name_safe(name, data):
+    clean = os.path.basename(name)
+    # ok: django-upload-helper-path-traversal
+    return os.path.join("/media", clean)
+
+
+def store_by_server_name(name, data):
+    # ok: django-upload-helper-path-traversal
+    return os.path.join("/media", f"{uuid.uuid4().hex}.bin")
+
+
+# ---- Rule 7: media served without an access check (also matched by rule 4) ---------------
+
+def media_route_with_check():
+    # ok: django-media-served-without-auth
+    return serve_media_with_membership_check
+
+
+# ---- Rule 8: server-side fetch of a client-supplied URL (SSRF) ---------------------------
+
+def fetch_upload_url(request):
+    url = request.POST.get('url')
+    # ruleid: django-upload-url-ssrf
+    return requests.get(url, timeout=15)
+
+
+def fetch_upload_url_allow_listed(request):
+    url = request.POST.get('url')
+    if url in ALLOWED_UPLOAD_HOSTS:
+        # ok: django-upload-url-ssrf
+        return requests.get(url, timeout=15)
+    return None

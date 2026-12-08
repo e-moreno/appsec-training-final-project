@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "stage": "discovery",
-  "description": "Upload entry points for stage 1 (discovery), file upload only (CWE-434). Stage 1 is scored on route recall and on false entries.",
+  "description": "Upload entry points for stage 1 (discovery). Scope: file upload and the vulnerabilities it leads to. Stage 1 is scored on route recall and on false entries.",
   "leakage_guard": {
     "exclude_from_agent_scope": ["AGENTS.md", "mcp_server/expected_verdicts.json"],
     "reason": "These files list known vulnerabilities. If the agent can read them, it can copy the answers. Keep them out of the agent's scope and allowlist."
@@ -14,7 +14,7 @@
   "scope": {
     "in_scope": "Views that read request.FILES, use upload parsers or fetch a file to store it, plus the storage helpers and settings those views use.",
     "vulnerability_class": "file_upload",
-    "scored_cwe": ["CWE-434"]
+    "scored_cwe": ["CWE-434", "CWE-78", "CWE-22", "CWE-862", "CWE-918"]
   },
   "scoring": {
     "unit": "route",

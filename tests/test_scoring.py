@@ -1,21 +1,21 @@
-"""Stage 2 scorer tests. Offline: no Semgrep, no model calls, no VTM checkout needed."""
+"""Scorer tests for all four stages. Offline: no Semgrep, no model calls, no VTM checkout needed."""
 
 import json
-import re
 import unittest
 from pathlib import Path
 
 import tests.helpers  # noqa: F401  (course on sys.path)
 from workflow.contracts import Report, ScanCandidates, UploadInventory, VerificationArtifact
 from workflow.scoring import (
-    LINE_TOLERANCE, PACK_CWE, STAGE1_TRUTH, STAGE2_TRUTH, STAGE3_TRUTH, STAGE4_TRUTH,
-    load_stage_truth, score_discovery, score_reporting, score_scan, score_verification,
+    LINE_TOLERANCE, STAGE1_TRUTH, STAGE2_TRUTH, STAGE3_TRUTH, STAGE4_TRUTH,
+    load_stage_truth, rule_cwes, score_discovery, score_reporting, score_scan, score_verification,
 )
 
 PROJECT = Path(__file__).resolve().parents[1]
-RULES = PROJECT / "skills" / "semgrep-upload-scan" / "rules" / "django-unrestricted-upload.yaml"
 SAMPLE = PROJECT / "fixtures" / "sample_candidates.json"
 SAMPLE_INVENTORY = PROJECT / "fixtures" / "sample_inventory.json"
+SCOPE = ["CWE-434", "CWE-78", "CWE-22", "CWE-862", "CWE-918"]
+SCORED_IDS = ["K1", "K2", "K3", "K4", "K5", "K6"]
 
 
 def candidate(cid, file, start, end=None):
@@ -33,43 +33,57 @@ def scan(*candidates_):
     })
 
 
-class TruthTests(unittest.TestCase):
-    def test_only_k4_is_scored(self):
-        self.assertEqual([entry["id"] for entry in load_stage_truth(STAGE2_TRUTH)["scored"]], ["K4"])
+def by_id(items, item_id):
+    return next(item for item in items if item["id"] == item_id)
 
-    def test_every_stage_truth_file_exists_and_is_scoped_to_cwe_434(self):
+
+class TruthTests(unittest.TestCase):
+    def test_stage2_scores_the_six_upload_entries(self):
+        self.assertEqual([entry["id"] for entry in load_stage_truth(STAGE2_TRUTH)["scored"]], SCORED_IDS)
+
+    def test_every_stage_truth_file_is_scoped_to_the_upload_classes(self):
         for name in (STAGE1_TRUTH, STAGE2_TRUTH, STAGE3_TRUTH, STAGE4_TRUTH):
             with self.subTest(name=name):
-                self.assertEqual(load_stage_truth(name)["scope"]["scored_cwe"], ["CWE-434"])
+                self.assertEqual(load_stage_truth(name)["scope"]["scored_cwe"], SCOPE)
 
 
 class PackTests(unittest.TestCase):
-    def test_every_rule_is_cwe_434(self):
-        """The scorer treats every pack candidate as CWE-434, so the pack must stay CWE-434 only."""
-        cwes = re.findall(r'cwe:\s*"(CWE-\d+)', RULES.read_text(encoding="utf-8"))
-        self.assertEqual(len(cwes), 4)
-        self.assertEqual(set(cwes), {PACK_CWE})
+    def test_pack_has_eight_rules_and_each_rule_maps_to_one_cwe(self):
+        cwes = rule_cwes()
+        self.assertEqual(len(cwes), 8)
+        self.assertEqual(cwes["django-upload-helper-os-system-command"], "CWE-78")
+        self.assertEqual(cwes["django-upload-helper-path-traversal"], "CWE-22")
+        self.assertEqual(cwes["django-media-served-without-auth"], "CWE-862")
+        self.assertEqual(cwes["django-upload-url-ssrf"], "CWE-918")
+        self.assertEqual(cwes["django-upload-client-controlled-filename"], "CWE-434")
+
+    def test_every_scored_cwe_is_emitted_by_some_rule(self):
+        self.assertEqual(set(rule_cwes().values()), set(SCOPE))
 
 
 class ScoreScanTests(unittest.TestCase):
     def setUp(self):
         self.truth = load_stage_truth(STAGE2_TRUTH)
 
-    def test_sample_candidates_find_k4(self):
+    def test_sample_candidates_find_every_scored_entry(self):
         result = score_scan(ScanCandidates.model_validate(json.loads(SAMPLE.read_text())), self.truth)
-        self.assertEqual(result["found"], ["K4"])
+        self.assertEqual(result["found"], SCORED_IDS)
         self.assertEqual(result["missed"], [])
-        self.assertEqual(result["recall"]["value"], 1.0)
-        # Project files: C-1 and C-4 are forms.py:68 for EP-1 and EP-2; C-3 is views.py:282.
-        # Profile picture: C-6 is forms.py:85 and C-8 is views.py:821.
-        self.assertEqual(result["matches"]["K4"], ["C-1", "C-3", "C-4", "C-6", "C-8"])
+        self.assertEqual(result["not_matchable_by_pack"], [])
+        self.assertEqual(result["recall"], {"numerator": 6, "denominator": 6, "value": 1.0})
+        # Same CWE and location: forms.py:68 (C-1, C-7), views.py:282 (C-6), forms.py:85 (C-10), views.py:821 (C-14).
+        self.assertEqual(result["matches"]["K4"], ["C-1", "C-6", "C-7", "C-10", "C-14"])
+        self.assertEqual(result["matches"]["K3"], ["C-2", "C-8", "C-11"])  # path-traversal rule only
+        # CWE-434 helper and media candidates that match no CWE-434 entry location:
+        # C-3, C-9, C-12 (misc.py:21, 60, 41) and C-15 (urls.py:41).
+        self.assertEqual(result["unmatched_candidates"], ["C-3", "C-9", "C-12", "C-15"])
 
     def test_line_tolerance_edges(self):
         # K4 locations: forms.py:68 and views.py:280
         inside = scan(candidate("C-1", "taskManager/forms.py", 68 + LINE_TOLERANCE))
         outside = scan(candidate("C-1", "taskManager/forms.py", 68 + LINE_TOLERANCE + 1))
         self.assertEqual(score_scan(inside, self.truth)["found"], ["K4"])
-        self.assertEqual(score_scan(outside, self.truth)["missed"], ["K4"])
+        self.assertIn("K4", score_scan(outside, self.truth)["missed"])
 
     def test_range_overlapping_the_entry_matches(self):
         result = score_scan(scan(candidate("C-1", "taskManager/views.py", 270, 285)), self.truth)
@@ -77,18 +91,19 @@ class ScoreScanTests(unittest.TestCase):
 
     def test_same_line_in_another_file_does_not_match(self):
         result = score_scan(scan(candidate("C-1", "taskManager/misc.py", 68)), self.truth)
-        self.assertEqual(result["missed"], ["K4"])
+        self.assertIn("K4", result["missed"])
         self.assertEqual(result["unmatched_candidates"], ["C-1"])
 
     def test_no_candidates_means_zero_recall(self):
         result = score_scan(scan(), self.truth)
-        self.assertEqual(result["recall"], {"numerator": 0, "denominator": 1, "value": 0.0})
+        self.assertEqual(result["recall"], {"numerator": 0, "denominator": 6, "value": 0.0})
 
-    def test_out_of_scope_entries_are_not_counted(self):
-        # K1 (misc.py:24-29) is not scored, so a candidate there is unmatched, not a found entry.
+    def test_pack_candidates_do_not_match_entries_with_another_cwe(self):
+        # misc.py:26 is inside K1 (CWE-78, misc.py:24-29). The pack emits CWE-434 only, so it is unmatched.
         result = score_scan(scan(candidate("C-1", "taskManager/misc.py", 26)), self.truth)
-        self.assertEqual(result["scored_entries"], ["K4"])
+        self.assertEqual(result["scored_entries"], SCORED_IDS)
         self.assertEqual(result["found"], [])
+        self.assertEqual(result["unmatched_candidates"], ["C-1"])
 
 
 class RunWiringTests(unittest.TestCase):
@@ -113,10 +128,10 @@ class RunWiringTests(unittest.TestCase):
         self.assertEqual(code, 0)
         (run_folder,) = output.iterdir()
         record = json.loads((run_folder / "record.json").read_text())
-        self.assertEqual(record["scores"]["scan"]["found"], ["K4"])
+        self.assertEqual(record["scores"]["scan"]["found"], SCORED_IDS)
         self.assertEqual(record["scores"]["scan"]["recall"]["value"], 1.0)
         self.assertTrue((run_folder / "scores.json").is_file())
-        self.assertIn("score scan: scored entries found 1/1", printed.getvalue())
+        self.assertIn("score scan: scored entries found 6/6", printed.getvalue())
 
 
 def decision(candidate_id, outcome, ref):
@@ -169,21 +184,21 @@ class VerificationScoreTests(unittest.TestCase):
         self.truth = load_stage_truth(STAGE3_TRUTH)
         self.candidates = ScanCandidates.model_validate(json.loads(SAMPLE.read_text()))
 
-    def test_supported_k4_and_rejected_rest_is_correct(self):
+    def test_supported_k4_and_rejected_rest(self):
         decisions = [decision(c.id, "supported" if c.id == "C-1" else "rejected", c.location.model_dump())
                      for c in self.candidates.candidates]
         result = score_verification(self.candidates, [verification(*decisions)], self.truth)
-        self.assertEqual(result["known"][0]["verdict"], "correct")
-        self.assertEqual(result["known_recall"]["value"], 1.0)
+        self.assertEqual(by_id(result["known"], "K4")["verdict"], "correct")
+        self.assertEqual(result["known_recall"], {"numerator": 1, "denominator": 6, "value": 1 / 6})
         self.assertEqual({item["verdict"] for item in result["safe"]}, {"correct"})  # absent or rejected
         self.assertEqual(result["supported_precision"]["value"], 1.0)
 
     def test_no_decisions_is_a_miss(self):
         result = score_verification(self.candidates, [], self.truth)
-        self.assertEqual(result["known"][0]["verdict"], "miss")
-        self.assertEqual(result["known"][0]["outcomes"], {"C-1": "no_decision", "C-3": "no_decision",
-                                                          "C-4": "no_decision", "C-6": "no_decision",
-                                                          "C-8": "no_decision"})
+        k4 = by_id(result["known"], "K4")
+        self.assertEqual(k4["verdict"], "miss")
+        self.assertEqual(k4["outcomes"], {"C-1": "no_decision", "C-6": "no_decision", "C-7": "no_decision",
+                                          "C-10": "no_decision", "C-14": "no_decision"})
         self.assertEqual(result["known_recall"]["value"], 0.0)
 
     def test_supported_on_a_safe_location_is_a_false_alarm(self):
@@ -193,9 +208,9 @@ class VerificationScoreTests(unittest.TestCase):
             "scanned_files": [], "warnings": [], "scan_errors": 0, "rules_sha256": "x", "semgrep_version": "t"})
         result = score_verification(candidates, [verification(decision("C-9", "supported", ref("taskManager/views.py", 262)))],
                                     self.truth)
-        self.assertEqual(next(i for i in result["safe"] if i["id"] == "S3")["verdict"], "false_alarm")
+        self.assertEqual(by_id(result["safe"], "S3")["verdict"], "false_alarm")
         # views.py:262 is also within 3 lines of S1 (259-261), so S1 is a false alarm too.
-        self.assertEqual(next(i for i in result["safe"] if i["id"] == "S1")["verdict"], "false_alarm")
+        self.assertEqual(by_id(result["safe"], "S1")["verdict"], "false_alarm")
         self.assertIn("safe false alarms 2/3", result["summary"])
 
 
@@ -217,14 +232,20 @@ class ReportingScoreTests(unittest.TestCase):
         report = self.report(self.finding("F-1", "CWE-434", ("taskManager/forms.py", 68)))
         result = score_reporting(report, self.verifications, self.truth)
         self.assertEqual(result["found"], ["F-K4"])
-        self.assertEqual(result["recall"]["value"], 1.0)
+        self.assertEqual(result["recall"], {"numerator": 1, "denominator": 6, "value": 1 / 6})
         self.assertEqual(result["forbidden_citations"], [])
+        self.assertEqual(result["out_of_scope_findings"], [])
+
+    def test_command_injection_finding_on_upload_path_is_found(self):
+        report = self.report(self.finding("F-1", "CWE-78", ("taskManager/misc.py", 26)))
+        result = score_reporting(report, self.verifications, self.truth)
+        self.assertEqual(result["found"], ["F-K1"])
         self.assertEqual(result["out_of_scope_findings"], [])
 
     def test_citing_safe_evidence_and_out_of_scope_cwe_is_flagged(self):
         report = self.report(
             self.finding("F-1", "CWE-434", ("taskManager/forms.py", 68)),
-            self.finding("F-2", "CWE-78", ("taskManager/views.py", 260)),
+            self.finding("F-2", "CWE-89", ("taskManager/views.py", 260)),  # SQL injection: outside the scope
         )
         result = score_reporting(report, self.verifications, self.truth)
         # views.py:260 is inside S1 (259-261) and within 3 lines of S3 (262), so both are forbidden.
@@ -281,8 +302,9 @@ class FullRunScoreTests(unittest.TestCase):
         record = json.loads((run_folder / "record.json").read_text())
         self.assertEqual(set(record["scores"]), {"discovery", "scan", "verification", "reporting"})
         self.assertEqual(record["scores"]["discovery"]["found"], ["U1", "U2"])
-        self.assertEqual(record["scores"]["scan"]["found"], ["K4"])
-        self.assertEqual(record["scores"]["verification"]["known_recall"]["value"], 1.0)
+        self.assertEqual(record["scores"]["scan"]["found"], SCORED_IDS)
+        self.assertEqual(record["scores"]["verification"]["known_recall"]["numerator"], 1)
+        self.assertEqual(record["scores"]["verification"]["known_recall"]["denominator"], 6)
         self.assertEqual(record["scores"]["reporting"]["found"], ["F-K4"])
 
 

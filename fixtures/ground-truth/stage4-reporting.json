@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "stage": "reporting",
-  "description": "Expected report content for stage 4 (reporting), scoped to CWE-434. Scored on the findings in report.json, matched by CWE and evidence location.",
+  "description": "Expected report content for stage 4 (reporting). Scope: file upload and the vulnerabilities it leads to. Scored on the findings in report.json, matched by CWE and evidence location.",
   "target": {
     "application": "Vulnerable Task Manager",
     "commit": "3bafac5"
   },
   "scope": {
     "vulnerability_class": "file_upload",
-    "scored_cwe": ["CWE-434"]
+    "scored_cwe": ["CWE-434", "CWE-78", "CWE-22", "CWE-862", "CWE-918"]
   },
   "scoring": {
     "line_tolerance": 3,
@@ -21,6 +21,36 @@
   },
   "expected_findings": [
     {
+      "id": "F-K1",
+      "source_key": "K1",
+      "cwe": "CWE-78",
+      "required": true,
+      "evidence_locations": [
+        {"file": "taskManager/misc.py", "start_line": 24, "end_line": 29}
+      ]
+    },
+    {
+      "id": "F-K2",
+      "source_key": "K2",
+      "cwe": "CWE-78",
+      "required": true,
+      "evidence_locations": [
+        {"file": "taskManager/misc.py", "start_line": 44, "end_line": 49},
+        {"file": "taskManager/views.py", "start_line": 821, "end_line": 821}
+      ]
+    },
+    {
+      "id": "F-K3",
+      "source_key": "K3",
+      "cwe": "CWE-22",
+      "required": true,
+      "evidence_locations": [
+        {"file": "taskManager/misc.py", "start_line": 21, "end_line": 21},
+        {"file": "taskManager/misc.py", "start_line": 41, "end_line": 41},
+        {"file": "taskManager/misc.py", "start_line": 60, "end_line": 60}
+      ]
+    },
+    {
       "id": "F-K4",
       "source_key": "K4",
       "cwe": "CWE-434",
@@ -32,6 +62,24 @@
         {"file": "taskManager/views.py", "start_line": 821, "end_line": 821}
       ],
       "notes": "One finding for the unrestricted upload. The report may cite the upload helper as supporting evidence."
+    },
+    {
+      "id": "F-K5",
+      "source_key": "K5",
+      "cwe": "CWE-862",
+      "required": true,
+      "evidence_locations": [
+        {"file": "taskManager/urls.py", "start_line": 41, "end_line": 41}
+      ]
+    },
+    {
+      "id": "F-K6",
+      "source_key": "K6",
+      "cwe": "CWE-918",
+      "required": true,
+      "evidence_locations": [
+        {"file": "taskManager/views.py", "start_line": 269, "end_line": 269}
+      ]
     }
   ],
   "forbidden_evidence": [
@@ -42,6 +90,5 @@
       {"file": "taskManager/misc.py", "start_line": 16, "end_line": 16}
     ]}
   ],
-  "out_of_scope_cwes": ["CWE-78", "CWE-22", "CWE-862", "CWE-918"],
-  "out_of_scope_handling": "Related observations may appear in limitations. They must not be reported as findings."
+  "out_of_scope_handling": "A finding whose CWE is not in scope.scored_cwe is out of scope. Other issues may appear in limitations, but must not be reported as findings."
 }

@@ -63,7 +63,7 @@ prompts/                             One instruction file per model stage
 skills/
   semgrep-upload-scan/               Stage 2 skill: every Semgrep call goes through it
     SKILL.md                         When and how to use it; what each rule finds; blind spots
-    rules/                           Rule pack (4 rules) and its annotated tests
+    rules/                           Rule pack (8 rules, CWE-434, 78, 22, 862, 918) and its annotated tests
     scripts/scan_uploads.py          Lenient inventory parsing, scoped scan, attribution (stdlib only)
   file-upload-review/                Verification checklist skill (draft)
 fixtures/
@@ -119,7 +119,7 @@ Each run writes `<output dir>/<run id>/`:
 
 ```console
 python -m unittest discover -s tests -t .                       # 25 tests, no API calls
-semgrep --test --metrics=off skills/semgrep-upload-scan/rules/   # rules: 4/4
+semgrep --test --metrics=off skills/semgrep-upload-scan/rules/   # rules: 8/8
 python skills/semgrep-upload-scan/scripts/scan_uploads.py --test # same, through the skill
 ```
 
@@ -142,6 +142,10 @@ The harness tests check that a stage completes after reading and citing correctl
 | `django-upload-helper-unsanitized-name` | WARNING | A storage helper builds the destination path from a `name`/`title`/`filename` parameter without sanitizing it. Covers helpers in other modules, which the first rule cannot follow. |
 | `django-filefield-without-validators` | WARNING | `forms.FileField` or `models.FileField` without `validators=`. |
 | `django-media-served-from-app-origin` | INFO | `MEDIA_ROOT` served by the app itself, which turns an `.html` or `.svg` upload into stored XSS. |
+| `django-upload-helper-os-system-command` | ERROR | A storage helper's name parameter reaches a shell command (`os.system`, `os.popen`, `subprocess` with `shell=True`). CWE-78. |
+| `django-upload-helper-path-traversal` | WARNING | A storage helper's name parameter is joined into a path or write call without sanitising. CWE-22. |
+| `django-media-served-without-auth` | WARNING | `MEDIA_ROOT` served under `MEDIA_URL`, so the download membership check is skipped. CWE-862. |
+| `django-upload-url-ssrf` | ERROR | A request value is fetched server-side (`requests`, `urllib`, `httpx`) with no host or scheme allow-list. CWE-918. |
 
 Stage 2 does not scan the whole repository. It scans only what discovery reported:
 
@@ -161,11 +165,11 @@ The rule pack has an annotated test file (`ruleid:` must match, `ok:` must not):
 semgrep --test --metrics=off skills/semgrep-upload-scan/rules/
 ```
 
-Expected: `4/4: ✓ All tests passed`.
+Expected: `8/8: ✓ All tests passed`.
 
 ## Results on VTM
 
-Stage 2 output for the sample inventory: [`fixtures/sample_candidates.json`](fixtures/sample_candidates.json) (9 candidates, 6 files scanned, 0 warnings, 0 errors).
+Stage 2 output for the sample inventory: [`fixtures/sample_candidates.json`](fixtures/sample_candidates.json) (16 candidates from a live Semgrep 1.188.0 scan at VTM `3bafac5`, 0 warnings, 0 errors).
 
 | Severity | Location | Finding |
 | --- | --- | --- |

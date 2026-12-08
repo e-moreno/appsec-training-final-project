@@ -16,6 +16,19 @@
     {
       "id": "C-2",
       "entry_point_id": "EP-1",
+      "rule_id": "django-upload-helper-path-traversal",
+      "severity": "WARNING",
+      "message": "Storage helper 'store_uploaded_file' writes to a path built from its 'title' parameter without sanitizing it. A client-supplied name with '../' or an absolute path can write outside the upload directory, and an absolute name replaces the directory entirely (os.path.join). Use a server-generated name or os.path.basename, and check the resolved path stays under the upload root.",
+      "location": {
+        "file": "taskManager/misc.py",
+        "start_line": 21,
+        "end_line": 21
+      },
+      "related": []
+    },
+    {
+      "id": "C-3",
+      "entry_point_id": "EP-1",
       "rule_id": "django-upload-helper-unsanitized-name",
       "severity": "WARNING",
       "message": "Storage helper 'store_uploaded_file' builds the destination path from its 'title' parameter without sanitizing or allow-listing it. If callers pass a client-supplied file name, the client controls the stored file's name, extension and location. Check the callers of 'store_uploaded_file'.",
@@ -27,7 +40,45 @@
       "related": []
     },
     {
-      "id": "C-3",
+      "id": "C-4",
+      "entry_point_id": "EP-1",
+      "rule_id": "django-upload-helper-os-system-command",
+      "severity": "ERROR",
+      "message": "Storage helper 'store_uploaded_file' puts its 'title' parameter into a shell command. A client-supplied file name can inject shell syntax (for example \"; rm -rf\" or \"$(...)\"). Use shutil.move, or pass the arguments as a list with shell=False, and allow-list the name.",
+      "location": {
+        "file": "taskManager/misc.py",
+        "start_line": 24,
+        "end_line": 29
+      },
+      "related": [
+        {
+          "file": "taskManager/misc.py",
+          "start_line": 21,
+          "end_line": 21
+        }
+      ]
+    },
+    {
+      "id": "C-5",
+      "entry_point_id": "EP-1",
+      "rule_id": "django-upload-url-ssrf",
+      "severity": "ERROR",
+      "message": "A URL from the request is fetched by the server ('$SINK') with no allow-list of hosts or schemes. An attacker can point it at internal services or cloud metadata endpoints. Allow-list the scheme and host, block private address ranges, and do not follow redirects to other hosts.",
+      "location": {
+        "file": "taskManager/views.py",
+        "start_line": 269,
+        "end_line": 269
+      },
+      "related": [
+        {
+          "file": "taskManager/misc.py",
+          "start_line": 21,
+          "end_line": 21
+        }
+      ]
+    },
+    {
+      "id": "C-6",
       "entry_point_id": "EP-1",
       "rule_id": "django-upload-client-controlled-filename",
       "severity": "ERROR",
@@ -46,7 +97,7 @@
       ]
     },
     {
-      "id": "C-4",
+      "id": "C-7",
       "entry_point_id": "EP-2",
       "rule_id": "django-filefield-without-validators",
       "severity": "WARNING",
@@ -59,7 +110,20 @@
       "related": []
     },
     {
-      "id": "C-5",
+      "id": "C-8",
+      "entry_point_id": "EP-2",
+      "rule_id": "django-upload-helper-path-traversal",
+      "severity": "WARNING",
+      "message": "Storage helper 'store_url_data' writes to a path built from its 'name' parameter without sanitizing it. A client-supplied name with '../' or an absolute path can write outside the upload directory, and an absolute name replaces the directory entirely (os.path.join). Use a server-generated name or os.path.basename, and check the resolved path stays under the upload root.",
+      "location": {
+        "file": "taskManager/misc.py",
+        "start_line": 60,
+        "end_line": 60
+      },
+      "related": []
+    },
+    {
+      "id": "C-9",
       "entry_point_id": "EP-2",
       "rule_id": "django-upload-helper-unsanitized-name",
       "severity": "WARNING",
@@ -72,7 +136,7 @@
       "related": []
     },
     {
-      "id": "C-6",
+      "id": "C-10",
       "entry_point_id": "EP-3",
       "rule_id": "django-filefield-without-validators",
       "severity": "WARNING",
@@ -85,7 +149,20 @@
       "related": []
     },
     {
-      "id": "C-7",
+      "id": "C-11",
+      "entry_point_id": "EP-3",
+      "rule_id": "django-upload-helper-path-traversal",
+      "severity": "WARNING",
+      "message": "Storage helper 'store_uploaded_img' writes to a path built from its 'title' parameter without sanitizing it. A client-supplied name with '../' or an absolute path can write outside the upload directory, and an absolute name replaces the directory entirely (os.path.join). Use a server-generated name or os.path.basename, and check the resolved path stays under the upload root.",
+      "location": {
+        "file": "taskManager/misc.py",
+        "start_line": 41,
+        "end_line": 41
+      },
+      "related": []
+    },
+    {
+      "id": "C-12",
       "entry_point_id": "EP-3",
       "rule_id": "django-upload-helper-unsanitized-name",
       "severity": "WARNING",
@@ -98,7 +175,26 @@
       "related": []
     },
     {
-      "id": "C-8",
+      "id": "C-13",
+      "entry_point_id": "EP-3",
+      "rule_id": "django-upload-helper-os-system-command",
+      "severity": "ERROR",
+      "message": "Storage helper 'store_uploaded_img' puts its 'title' parameter into a shell command. A client-supplied file name can inject shell syntax (for example \"; rm -rf\" or \"$(...)\"). Use shutil.move, or pass the arguments as a list with shell=False, and allow-list the name.",
+      "location": {
+        "file": "taskManager/misc.py",
+        "start_line": 44,
+        "end_line": 49
+      },
+      "related": [
+        {
+          "file": "taskManager/misc.py",
+          "start_line": 41,
+          "end_line": 41
+        }
+      ]
+    },
+    {
+      "id": "C-14",
       "entry_point_id": "EP-3",
       "rule_id": "django-upload-client-controlled-filename",
       "severity": "ERROR",
@@ -117,11 +213,24 @@
       ]
     },
     {
-      "id": "C-9",
+      "id": "C-15",
       "entry_point_id": null,
       "rule_id": "django-media-served-from-app-origin",
       "severity": "INFO",
       "message": "MEDIA_ROOT is served by the application under MEDIA_URL. Uploaded .html or .svg files will be served from the application's own origin, so an unrestricted upload becomes stored XSS. Serve user uploads from a separate domain, or force Content-Disposition: attachment.",
+      "location": {
+        "file": "taskManager/urls.py",
+        "start_line": 41,
+        "end_line": 41
+      },
+      "related": []
+    },
+    {
+      "id": "C-16",
+      "entry_point_id": null,
+      "rule_id": "django-media-served-without-auth",
+      "severity": "WARNING",
+      "message": "MEDIA_ROOT is served directly under MEDIA_URL, so the project membership check used by the download view is skipped. Anyone with a file's URL can read it. Serve uploads through a view that checks membership, or disable the static() route outside DEBUG.",
       "location": {
         "file": "taskManager/urls.py",
         "start_line": 41,
@@ -140,6 +249,6 @@
   ],
   "warnings": [],
   "scan_errors": 0,
-  "rules_sha256": "ccb5c37ae76614966a8d4dc2f9307ece6a3ecdd351e31c832488a15e8c749dd9",
+  "rules_sha256": "e6acf206150f7dedad0956c3e0fe32f900ac3746e48f1ce2e642b14cbbceb2ce",
   "semgrep_version": "1.188.0"
 }

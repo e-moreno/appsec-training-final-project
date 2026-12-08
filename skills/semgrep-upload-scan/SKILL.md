@@ -27,6 +27,10 @@ Pass repository-relative `.py` paths, for example `["taskManager/views.py", "tas
 | `django-upload-helper-unsanitized-name` | WARNING | A storage helper builds the destination path from a name parameter without sanitizing it. | Find the callers: it matters only if a caller passes a client-controlled name. |
 | `django-filefield-without-validators` | WARNING | A `FileField` has no validators, so the form accepts any type. | Check whether the view validates the type itself. `form.is_valid()` alone does not. |
 | `django-media-served-from-app-origin` | INFO | `MEDIA_ROOT` is served by the app, so an uploaded `.html` or `.svg` file runs in the app's origin. | Combine with an upload finding for impact; on its own it is configuration. |
+| `django-upload-helper-os-system-command` | ERROR | A storage helper's name parameter reaches `os.system`, `os.popen` or `subprocess(..., shell=True)` (CWE-78). | Check whether the name can carry shell syntax. `shlex.quote` stops injection but not `../`. |
+| `django-upload-helper-path-traversal` | WARNING | A storage helper joins a name parameter into a path or write call (CWE-22). | Check for `../` or an absolute name. `os.path.basename` on the name clears it. |
+| `django-media-served-without-auth` | WARNING | `MEDIA_ROOT` is served under `MEDIA_URL`, so the download membership check is skipped (CWE-862). | Confirm the route is reachable without login or membership. |
+| `django-upload-url-ssrf` | ERROR | A request value is fetched by `requests`, `urllib` or `httpx` with no host or scheme allow-list (CWE-918). | Check the URL branch of the upload view. Private addresses and cloud metadata are the impact. |
 
 ## Known blind spots
 

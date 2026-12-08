@@ -1,6 +1,7 @@
 """Scorers for the four stages. Each takes a stage's output and its ground-truth file and returns a dict.
 
-Scope is CWE-434 (file upload). run_workflow.py writes each result to record.json and scores.json.
+Scope is file upload and the vulnerabilities it leads to (see scope.scored_cwe in each stage file). run_workflow.py writes
+each result to record.json and scores.json.
 Scoring never stops a run: the orchestrator records any error and carries on.
 
 Matching uses the answer key's rule: same file, and the lines within LINE_TOLERANCE of the entry.
@@ -10,21 +11,29 @@ import json
 import re
 from pathlib import Path
 
+import yaml
+
 from .contracts import Report, ScanCandidates, UploadInventory, VerificationArtifact
 from .evaluation import rate
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 GROUND_TRUTH_DIR = PROJECT_DIR / "fixtures" / "ground-truth"
+RULES_FILE = PROJECT_DIR / "skills" / "semgrep-upload-scan" / "rules" / "django-unrestricted-upload.yaml"
 STAGE2_TRUTH = "stage2-scan.json"
 STAGE1_TRUTH = "stage1-discovery-upload.json"
 STAGE3_TRUTH = "stage3-verification.json"
 STAGE4_TRUTH = "stage4-reporting.json"
 LINE_TOLERANCE = 3  # answer key: "within 3 lines of the location"
-PACK_CWE = "CWE-434"
 
 
 def load_ground_truth(path: Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def rule_cwes(path: Path = RULES_FILE) -> dict[str, str]:
+    """Rule id -> CWE id, read from each rule's metadata.cwe (for example "CWE-78: ..." -> "CWE-78")."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    return {rule["id"]: rule["metadata"]["cwe"].split(":")[0].strip() for rule in data["rules"]}
 
 
 def load_stage_truth(name: str) -> dict:
@@ -81,7 +90,6 @@ def score_discovery(inventory: UploadInventory, truth: dict) -> dict:
 
     recall = rate(len(found), len(truth["scored"]))
     return {
-        "cwe": PACK_CWE,
         "found": found,
         "missed": missed,
         "matches": matches,
@@ -98,16 +106,19 @@ def score_discovery(inventory: UploadInventory, truth: dict) -> dict:
 # ---- Stage 2 · Scan ------------------------------------------------------------------------------
 
 def score_scan(candidates: ScanCandidates, truth: dict) -> dict:
-    """Recall per scored known entry, with the candidates that matched each one."""
+    """Recall per scored known entry. A candidate matches when its rule's CWE and its location match."""
     entries = truth["scored"]
+    cwe_by_rule = rule_cwes()
+    pack_cwes = set(cwe_by_rule.values())
     matches: dict[str, list[str]] = {entry["id"]: [] for entry in entries}
     unmatched = []
 
     for candidate in candidates.candidates:
         ref = candidate.location
+        cwe = cwe_by_rule.get(candidate.rule_id)
         hit = False
         for entry in entries:
-            if _near_any(ref.file, ref.start_line, ref.end_line, entry["locations"]):
+            if entry["cwe"] == cwe and _near_any(ref.file, ref.start_line, ref.end_line, entry["locations"]):
                 matches[entry["id"]].append(candidate.id)
                 hit = True
         if not hit:
@@ -115,11 +126,14 @@ def score_scan(candidates: ScanCandidates, truth: dict) -> dict:
 
     found = sorted(entry_id for entry_id, ids in matches.items() if ids)
     missed = sorted(entry_id for entry_id, ids in matches.items() if not ids)
+    # Entries whose CWE no rule in the pack emits cannot be found until a rule is added.
+    not_matchable = sorted(entry["id"] for entry in entries if entry["cwe"] not in pack_cwes)
     return {
-        "cwe": PACK_CWE,
+        "pack_cwes": sorted(pack_cwes),
         "scored_entries": sorted(matches),
         "found": found,
         "missed": missed,
+        "not_matchable_by_pack": not_matchable,
         "recall": rate(len(found), len(matches)),
         "matches": {entry_id: ids for entry_id, ids in matches.items() if ids},
         "unmatched_candidates": unmatched,
@@ -164,7 +178,6 @@ def score_verification(candidates: ScanCandidates, verifications: list[Verificat
     safe_correct = sum(item["verdict"] == "correct" for item in safe)
     safe_false = sum(item["verdict"] == "false_alarm" for item in safe)
     return {
-        "cwe": PACK_CWE,
         "known": known,
         "safe": safe,
         "known_recall": rate(known_correct, len(known)),
@@ -201,13 +214,12 @@ def score_reporting(report: Report | None, verifications: list[VerificationArtif
                 if _near_any(r.file, r.start_line, r.end_line, item["locations"]):
                     forbidden.add((f.id, item["id"]))
 
-    out_of_scope_cwes = set(truth["out_of_scope_cwes"])
-    out_of_scope = [f.id for f in report.findings if f.cwe in out_of_scope_cwes]
+    in_scope = set(truth["scope"]["scored_cwe"])
+    out_of_scope = [f.id for f in report.findings if f.cwe not in in_scope]
     unsupported = [{"finding": f.id, "decision_ids": [d for d in f.decision_ids if d not in supported]}
                    for f in report.findings if any(d not in supported for d in f.decision_ids)]
 
     return {
-        "cwe": PACK_CWE,
         "expected": expected,
         "found": found,
         "duplicates": duplicates,

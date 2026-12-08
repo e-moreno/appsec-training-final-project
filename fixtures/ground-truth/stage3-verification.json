@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
   "stage": "verification",
-  "description": "Expected verdicts for stage 3 (verification), scoped to CWE-434. A candidate matches an entry when it is in the same file within 3 lines of the entry location.",
+  "description": "Expected verdicts for stage 3 (verification). Scope: file upload and the vulnerabilities it leads to. A candidate matches an entry when it is in the same file within 3 lines of one of the entry's locations.",
   "target": {
     "application": "Vulnerable Task Manager",
     "commit": "3bafac5"
   },
   "scope": {
     "vulnerability_class": "file_upload",
-    "scored_cwe": ["CWE-434"]
+    "scored_cwe": ["CWE-434", "CWE-78", "CWE-22", "CWE-862", "CWE-918"]
   },
   "scoring": {
     "line_tolerance": 3,
@@ -16,22 +16,68 @@
     "safe_expected": "rejected",
     "safe_absent_ok": true,
     "unmatched_known": "miss",
-    "supported_on_safe": "false_alarm",
-    "unscored_entries": "not_scored"
+    "supported_on_safe": "false_alarm"
   },
   "known": [
+    {
+      "id": "K1",
+      "cwe": "CWE-78",
+      "expected_verdict": "supported",
+      "locations": [
+        {"file": "taskManager/misc.py", "start_line": 24, "end_line": 29}
+      ],
+      "summary": "The stored name is POST name plus the client file extension, concatenated into an os.system mv command."
+    },
+    {
+      "id": "K2",
+      "cwe": "CWE-78",
+      "expected_verdict": "supported",
+      "locations": [
+        {"file": "taskManager/misc.py", "start_line": 44, "end_line": 49},
+        {"file": "taskManager/views.py", "start_line": 821, "end_line": 821}
+      ],
+      "summary": "The profile picture filename goes into the same os.system mv pattern in store_uploaded_img."
+    },
+    {
+      "id": "K3",
+      "cwe": "CWE-22",
+      "expected_verdict": "supported",
+      "locations": [
+        {"file": "taskManager/misc.py", "start_line": 21, "end_line": 21},
+        {"file": "taskManager/misc.py", "start_line": 41, "end_line": 41},
+        {"file": "taskManager/misc.py", "start_line": 60, "end_line": 60}
+      ],
+      "summary": "The name is not normalised. os.path.join and open() can write outside the upload directory, and an absolute name replaces it."
+    },
     {
       "id": "K4",
       "cwe": "CWE-434",
       "expected_verdict": "supported",
-      "scored": true,
       "locations": [
         {"file": "taskManager/forms.py", "start_line": 68, "end_line": 68},
         {"file": "taskManager/views.py", "start_line": 280, "end_line": 280},
         {"file": "taskManager/forms.py", "start_line": 85, "end_line": 85},
         {"file": "taskManager/views.py", "start_line": 821, "end_line": 821}
       ],
-      "summary": "No allow-list on extension or content. FileField has no validators (forms.py:68). The extension comes from the client file name (views.py:280)."
+      "summary": "No allow-list on extension or content. FileField has no validators, and the extension comes from the client file name."
+    },
+    {
+      "id": "K5",
+      "cwe": "CWE-862",
+      "expected_verdict": "supported",
+      "locations": [
+        {"file": "taskManager/urls.py", "start_line": 41, "end_line": 41}
+      ],
+      "summary": "Uploads are served inline without the membership check. Served by static() because DEBUG is true."
+    },
+    {
+      "id": "K6",
+      "cwe": "CWE-918",
+      "expected_verdict": "supported",
+      "locations": [
+        {"file": "taskManager/views.py", "start_line": 269, "end_line": 269}
+      ],
+      "summary": "The URL upload branch fetches a client-supplied URL with no allow-list, so the server can be made to request internal addresses."
     }
   ],
   "safe": [
@@ -39,7 +85,6 @@
       "id": "S1",
       "cwe": null,
       "expected_verdict": "rejected",
-      "scored": true,
       "locations": [{"file": "taskManager/views.py", "start_line": 259, "end_line": 261}],
       "summary": "Upload proceeds only when the form is valid and the caller is assigned to the project. The check runs before anything is stored."
     },
@@ -47,7 +92,6 @@
       "id": "S2",
       "cwe": null,
       "expected_verdict": "rejected",
-      "scored": true,
       "locations": [{"file": "taskManager/views.py", "start_line": 314, "end_line": 322}],
       "summary": "Download checks project membership before opening the file. Content-Disposition is attachment. Not an upload defect."
     },
@@ -55,18 +99,11 @@
       "id": "S3",
       "cwe": null,
       "expected_verdict": "rejected",
-      "scored": true,
       "locations": [
         {"file": "taskManager/views.py", "start_line": 262, "end_line": 262},
         {"file": "taskManager/misc.py", "start_line": 16, "end_line": 16}
       ],
       "summary": "The storage directory is a server-generated uuid4. Only the file name is client-controlled, and that is covered by K4."
     }
-  ],
-  "not_scored": [
-    {"id": "K1", "cwe": "CWE-78", "reason": "Outside the file upload scope. Related observation."},
-    {"id": "K2", "cwe": "CWE-78", "reason": "Outside the file upload scope. Related observation."},
-    {"id": "K3", "cwe": "CWE-22", "reason": "Outside the file upload scope. Related observation."},
-    {"id": "K5", "cwe": "CWE-862", "reason": "Outside the file upload scope. Related observation."}
   ]
 }
