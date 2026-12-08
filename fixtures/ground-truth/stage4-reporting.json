@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "stage": "reporting",
+  "description": "Expected report content for stage 4 (reporting), scoped to CWE-434. Scored on the findings in report.json, matched to the answer key by CWE and evidence location.",
+  "target": {
+    "application": "Vulnerable Task Manager",
+    "commit": "3bafac5"
+  },
+  "scope": {
+    "vulnerability_class": "file_upload",
+    "scored_cwe": ["CWE-434"]
+  },
+  "scoring": {
+    "line_tolerance": 3,
+    "match_on": ["cwe", "evidence_location"],
+    "max_findings_per_entry": 1,
+    "unmatched_expected": "miss",
+    "finding_on_safe": "false_finding",
+    "out_of_scope_finding": "false_finding",
+    "requires_supported_decision": true
+  },
+  "expected_findings": [
+    {
+      "id": "F-K4",
+      "source_key": "K4",
+      "cwe": "CWE-434",
+      "required": true,
+      "evidence_locations": [
+        {"file": "taskManager/forms.py", "start_line": 68, "end_line": 68},
+        {"file": "taskManager/views.py", "start_line": 280, "end_line": 280}
+      ],
+      "notes": "One finding for the unrestricted upload. The report may cite the upload helper as supporting evidence."
+    }
+  ],
+  "forbidden_evidence": [
+    {"id": "S1", "locations": [{"file": "taskManager/views.py", "start_line": 259, "end_line": 261}]},
+    {"id": "S2", "locations": [{"file": "taskManager/views.py", "start_line": 314, "end_line": 322}]},
+    {"id": "S3", "locations": [
+      {"file": "taskManager/views.py", "start_line": 262, "end_line": 262},
+      {"file": "taskManager/misc.py", "start_line": 16, "end_line": 16}
+    ]}
+  ],
+  "out_of_scope_cwes": ["CWE-78", "CWE-22", "CWE-862", "CWE-918"],
+  "out_of_scope_handling": "Related observations may appear in limitations. They must not be reported as findings."
+}

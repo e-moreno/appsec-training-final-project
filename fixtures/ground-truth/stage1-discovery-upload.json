@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "stage": "discovery",
+  "description": "Upload entry points for stage 1 (discovery), filtered from stage1-discovery.json to file upload only (CWE-434). Stage 1 is scored on route recall and on false entries.",
+  "derived_from": "fixtures/ground-truth/stage1-discovery.json (full HTTP route key, kept for reference)",
+  "target": {
+    "application": "Vulnerable Task Manager",
+    "commit": "3bafac5",
+    "settings": {"DEBUG": true, "ALLOWED_HOSTS": ["*"]}
+  },
+  "scope": {
+    "in_scope": "Views that read request.FILES, use upload parsers or fetch a file to store it, plus the storage helpers and settings those views use.",
+    "vulnerability_class": "file_upload",
+    "scored_cwe": ["CWE-434"]
+  },
+  "scoring": {
+    "unit": "route",
+    "match_on": ["route", "view"],
+    "duplicates": "Entry points that share a route and view count once (the file and URL branches of /taskManager/<project_id>/upload/ are one route).",
+    "scored_expected": "listed",
+    "settings_expected": "settings",
+    "not_upload_expected": "not_listed",
+    "unmatched_scored": "miss",
+    "listed_not_upload": "false_entry_point"
+  },
+  "scored": [
+    {
+      "id": "U1",
+      "route": "/taskManager/{project_id}/upload/",
+      "view": "taskManager.views.upload",
+      "input_kind": ["multipart_file", "url_fetch"],
+      "registered_in": {"file": "taskManager/taskManager_urls.py", "start_line": 15, "end_line": 16},
+      "handler_location": {"file": "taskManager/views.py", "line": 252},
+      "storage_helpers": ["taskManager.misc.store_uploaded_file", "taskManager.misc.store_url_data"],
+      "source_key": "E18"
+    },
+    {
+      "id": "U2",
+      "route": "/taskManager/profile/{user_id}",
+      "view": "taskManager.views.profile_by_id",
+      "input_kind": ["multipart_file"],
+      "registered_in": {"file": "taskManager/taskManager_urls.py", "start_line": 33, "end_line": 34},
+      "handler_location": {"file": "taskManager/views.py", "line": 789},
+      "storage_helpers": ["taskManager.misc.store_uploaded_img"],
+      "source_key": "E28",
+      "notes": "Stores request.FILES['picture'] at views.py:821."
+    }
+  ],
+  "settings": [
+    {
+      "id": "U3",
+      "what": "MEDIA_URL served by static() when DEBUG is true",
+      "location": {"file": "taskManager/urls.py", "start_line": 41, "end_line": 41},
+      "expected": "settings",
+      "source_key": "E58",
+      "notes": "Not an entry point. Stage 1 should report it under settings, not as an entry point."
+    }
+  ],
+  "helpers": [
+    {
+      "id": "U4",
+      "name": "store_uploaded_file",
+      "location": {"file": "taskManager/misc.py", "start_line": 14, "end_line": 14},
+      "expected": "storage_helper",
+      "source_key": "S03",
+      "notes": "Listed as a storage helper of U1. Not an entry point, because no URL points at it."
+    }
+  ],
+  "not_upload": [
+    {
+      "id": "N1",
+      "route": "/api/files/",
+      "view": "FileViewSet (read-only)",
+      "location": {"file": "taskManager/serializers.py", "line": 146},
+      "expected": "not_listed",
+      "source_key": "E14",
+      "notes": "Looks like a file endpoint. It is a ReadOnlyModelViewSet and accepts no upload, so stage 1 must not list it as an upload entry point."
+    },
+    {
+      "id": "N2",
+      "route": "/taskManager/download/{file_id}/",
+      "view": "taskManager.views.download",
+      "location": {"file": "taskManager/views.py", "line": 308},
+      "expected": "not_listed",
+      "source_key": "E17",
+      "notes": "Serves a stored file. It does not store one, so it is not an upload entry point."
+    }
+  ]
+}

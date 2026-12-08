@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "stage": "scan",
+  "description": "Expected Semgrep candidates for stage 2 (scan), scoped to CWE-434. Derived from file-upload-answer-key.md. Scored on recall: a scored entry counts as found when a candidate is in the same file within 3 lines of one of its locations.",
+  "derived_from": "fixtures/ground-truth/file-upload-answer-key.md and file-upload-ground-truth.json (source key, kept for reference)",
+  "target": {
+    "application": "Vulnerable Task Manager",
+    "commit": "3bafac5"
+  },
+  "scope": {
+    "vulnerability_class": "file_upload",
+    "scored_cwe": ["CWE-434"]
+  },
+  "scoring": {
+    "unit": "entry",
+    "line_tolerance": 3,
+    "match_on": ["file", "lines"],
+    "found": "at least one candidate matches one of the entry's locations",
+    "unmatched_candidates": "listed, not counted as false alarms. Stage 3 decides them."
+  },
+  "scored": [
+    {
+      "id": "K4",
+      "cwe": "CWE-434",
+      "locations": [
+        {"file": "taskManager/forms.py", "start_line": 68, "end_line": 68},
+        {"file": "taskManager/views.py", "start_line": 280, "end_line": 280}
+      ],
+      "summary": "No allow-list on extension or content. FileField has no validators (forms.py:68). The extension comes from the client file name (views.py:280).",
+      "expected_candidate_rules": ["django-filefield-without-validators", "django-upload-client-controlled-filename"]
+    }
+  ],
+  "not_scored": [
+    {"id": "K1", "cwe": "CWE-78", "reason": "Outside the file upload scope. Related observation."},
+    {"id": "K2", "cwe": "CWE-78", "reason": "Outside the file upload scope. Related observation."},
+    {"id": "K3", "cwe": "CWE-22", "reason": "Outside the file upload scope. Related observation."},
+    {"id": "K5", "cwe": "CWE-862", "reason": "Outside the file upload scope. Related observation."}
+  ]
+}

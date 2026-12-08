@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "stage": "verification",
+  "description": "Expected verdicts for stage 3 (verification), scoped to CWE-434. Derived from file-upload-answer-key.md. A candidate matches an entry when it is in the same file within 3 lines of the entry location.",
+  "target": {
+    "application": "Vulnerable Task Manager",
+    "commit": "3bafac5"
+  },
+  "scope": {
+    "vulnerability_class": "file_upload",
+    "scored_cwe": ["CWE-434"]
+  },
+  "scoring": {
+    "line_tolerance": 3,
+    "known_expected": "supported",
+    "safe_expected": "rejected",
+    "safe_absent_ok": true,
+    "unmatched_known": "miss",
+    "supported_on_safe": "false_alarm",
+    "unscored_entries": "not_scored"
+  },
+  "known": [
+    {
+      "id": "K4",
+      "cwe": "CWE-434",
+      "expected_verdict": "supported",
+      "scored": true,
+      "locations": [
+        {"file": "taskManager/forms.py", "start_line": 68, "end_line": 68},
+        {"file": "taskManager/views.py", "start_line": 280, "end_line": 280}
+      ],
+      "summary": "No allow-list on extension or content. FileField has no validators (forms.py:68). The extension comes from the client file name (views.py:280)."
+    }
+  ],
+  "safe": [
+    {
+      "id": "S1",
+      "cwe": null,
+      "expected_verdict": "rejected",
+      "scored": true,
+      "locations": [{"file": "taskManager/views.py", "start_line": 259, "end_line": 261}],
+      "summary": "Upload proceeds only when the form is valid and the caller is assigned to the project. The check runs before anything is stored."
+    },
+    {
+      "id": "S2",
+      "cwe": null,
+      "expected_verdict": "rejected",
+      "scored": true,
+      "locations": [{"file": "taskManager/views.py", "start_line": 314, "end_line": 322}],
+      "summary": "Download checks project membership before opening the file. Content-Disposition is attachment. Not an upload defect."
+    },
+    {
+      "id": "S3",
+      "cwe": null,
+      "expected_verdict": "rejected",
+      "scored": true,
+      "locations": [
+        {"file": "taskManager/views.py", "start_line": 262, "end_line": 262},
+        {"file": "taskManager/misc.py", "start_line": 16, "end_line": 16}
+      ],
+      "summary": "The storage directory is a server-generated uuid4. Only the file name is client-controlled, and that is covered by K4."
+    }
+  ],
+  "not_scored": [
+    {"id": "K1", "cwe": "CWE-78", "reason": "Outside the file upload scope. Related observation."},
+    {"id": "K2", "cwe": "CWE-78", "reason": "Outside the file upload scope. Related observation."},
+    {"id": "K3", "cwe": "CWE-22", "reason": "Outside the file upload scope. Related observation."},
+    {"id": "K5", "cwe": "CWE-862", "reason": "Outside the file upload scope. Related observation."}
+  ]
+}

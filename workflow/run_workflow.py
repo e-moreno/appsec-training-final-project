@@ -24,18 +24,27 @@ from uuid import uuid4
 
 from .config import DEFAULT_TIMEOUT_SECONDS, PROJECT_DIR, STAGES, RunSettings
 from .contracts import ScanCandidates, UploadInventory
-from .scoring import load_ground_truth, score_scan
+from .scoring import (
+    STAGE1_TRUTH, STAGE2_TRUTH, STAGE3_TRUTH, STAGE4_TRUTH, load_stage_truth,
+    score_discovery, score_reporting, score_scan, score_verification,
+)
 from .stages import RunContext, discovery, reporting, scan, verification
 
 ORDER = ("discovery", "scan", "verification", "reporting")
 
 
-def score_scan_stage(candidates):
-    """Recall on the scored answer-key entries (CWE-434). A scoring failure is recorded, not raised."""
+def score(record, folder, name, compute):
+    """Run one scorer, store its result under record['scores'] and scores.json, and print a summary.
+
+    A scoring failure is recorded, not raised: scoring never stops the run.
+    """
     try:
-        return score_scan(candidates, load_ground_truth())
-    except (OSError, ValueError, KeyError) as exc:
-        return {"error": exc.__class__.__name__, "detail": str(exc)[:300]}
+        result = compute()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        result = {"error": exc.__class__.__name__, "detail": str(exc)[:300], "summary": f"not scored: {exc}"}
+    record["scores"][name] = result
+    save(folder, "scores.json", record["scores"])
+    print(f"  score {name}: {result.get('summary', '')}")
 
 
 def sha256_of(paths):
@@ -102,7 +111,7 @@ def run(args):
     ctx = RunContext(settings=settings, model=make_model(settings) if needs_model else None, run_id=run_id)
 
     record = {"run_id": run_id, "started_at": datetime.now(UTC).isoformat(), "configuration": configuration(settings),
-              "stages": [], "verification_tasks": [], "status": "running"}
+              "stages": [], "verification_tasks": [], "scores": {}, "status": "running"}
     started = perf_counter()
 
     def done(status):
@@ -139,6 +148,8 @@ def run(args):
             return done("failed_discovery")
     if inventory is not None:
         save(folder, "inventory.json", inventory.model_dump(mode="json"))
+        score(record, folder, "discovery",
+              lambda: score_discovery(inventory, load_stage_truth(STAGE1_TRUTH)))
     if stop_after == ORDER.index("discovery"):
         return done("complete")
 
@@ -153,14 +164,7 @@ def run(args):
         if candidates is None:
             return done("failed_scan")
     save(folder, "candidates.json", candidates.model_dump(mode="json"))
-    record["scores"] = {"scan": score_scan_stage(candidates)}
-    save(folder, "scores.json", record["scores"])
-    scan_score = record["scores"]["scan"]
-    if "recall" in scan_score:
-        print(f"  scan recall (CWE-434): {len(scan_score['found'])}/{len(scan_score['scored_entries'])} "
-              f"scored entries found {scan_score['found']}")
-    else:
-        print(f"  scan recall not scored: {scan_score['error']}")
+    score(record, folder, "scan", lambda: score_scan(candidates, load_stage_truth(STAGE2_TRUTH)))
     if stop_after == ORDER.index("scan"):
         return done("complete")
     if not candidates.candidates:
@@ -174,6 +178,8 @@ def run(args):
     for task in task_records:
         stage_line(task)
     save(folder, "decisions.json", [v.model_dump(mode="json") for v in verifications])
+    score(record, folder, "verification",
+          lambda: score_verification(candidates, verifications, load_stage_truth(STAGE3_TRUTH)))
     if not verifications:
         return done("failed_verification")
     if stop_after == ORDER.index("verification"):
@@ -187,6 +193,8 @@ def run(args):
     if report is not None:
         save(folder, "report.json", report.model_dump(mode="json"))
     save(folder, "report.md", reporting.render_markdown(report, verifications))
+    score(record, folder, "reporting",
+          lambda: score_reporting(report, verifications, load_stage_truth(STAGE4_TRUTH)))
     return done("complete" if report is not None else "complete_with_fallback_report")
 
 
