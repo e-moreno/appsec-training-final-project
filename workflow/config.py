@@ -52,6 +52,11 @@ STAGES = {
     ),
 }
 
+# Files in the target that list its known vulnerabilities. Agents never see them, or they could copy
+# answers instead of finding them (fixtures/ground-truth/file-upload-answer-key.md). Paths relative to
+# the target root; .git is also left out.
+HIDDEN_FROM_AGENTS = ("AGENTS.md", "mcp_server/expected_verdicts.json")
+
 MAX_VERIFICATION_TASKS = 6
 RECURSION_LIMIT = 40
 

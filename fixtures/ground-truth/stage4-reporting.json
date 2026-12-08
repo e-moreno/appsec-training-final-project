@@ -27,7 +27,9 @@
       "required": true,
       "evidence_locations": [
         {"file": "taskManager/forms.py", "start_line": 68, "end_line": 68},
-        {"file": "taskManager/views.py", "start_line": 280, "end_line": 280}
+        {"file": "taskManager/views.py", "start_line": 280, "end_line": 280},
+        {"file": "taskManager/forms.py", "start_line": 85, "end_line": 85},
+        {"file": "taskManager/views.py", "start_line": 821, "end_line": 821}
       ],
       "notes": "One finding for the unrestricted upload. The report may cite the upload helper as supporting evidence."
     }

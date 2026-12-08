@@ -29,7 +29,7 @@ from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
-from .config import FILE_TOOLS, PROJECT_DIR, RECURSION_LIMIT, StageSettings
+from .config import FILE_TOOLS, HIDDEN_FROM_AGENTS, PROJECT_DIR, RECURSION_LIMIT, StageSettings
 from .contracts import SourceRef, source_refs
 
 SKILLS_DIR = PROJECT_DIR / "skills"
@@ -235,6 +235,23 @@ def load_prompt(settings: StageSettings, contract):
     )
 
 
+def stage_source_dir(repo_dir):
+    """A temporary copy of the target without .git and HIDDEN_FROM_AGENTS, mounted read-only at /.
+
+    A copy hides the files from every file tool (ls, read_file, glob, grep) at once. Symlinks stay
+    links, so a link out of the target is not copied in. Line numbers are unchanged.
+    """
+    repo_dir = Path(repo_dir).resolve()
+    hidden = {repo_dir / ".git", *(repo_dir / name for name in HIDDEN_FROM_AGENTS)}
+
+    def ignore(folder, names):
+        return [name for name in names if Path(folder, name) in hidden]
+
+    folder = Path(tempfile.mkdtemp(prefix="workflow-source-")) / "repo"
+    shutil.copytree(repo_dir, folder, symlinks=True, ignore=ignore)
+    return folder
+
+
 def build_backend(repo_dir, skills_dir):
     from .course import ReadOnlySourceBackend
 
@@ -256,8 +273,9 @@ def run_agent_stage(stage, settings: StageSettings, contract, *, model, repo_dir
     record = record or new_record(stage)
     started = perf_counter()
     skills_dir = stage_skills_dir(settings.skills)
+    source_dir = stage_source_dir(repo_dir)
     try:
-        backend = build_backend(repo_dir, skills_dir)
+        backend = build_backend(source_dir, skills_dir)
         policy = BoundedStage(record, settings, started)
         file_tools = [name for name in settings.tools if name in FILE_TOOLS]
         agent = create_deep_agent(
@@ -286,6 +304,7 @@ def run_agent_stage(stage, settings: StageSettings, contract, *, model, repo_dir
                             details={"exception_type": type(exc).__name__, "message": str(exc)[:500]})
     finally:
         shutil.rmtree(skills_dir, ignore_errors=True)
+        shutil.rmtree(source_dir.parent, ignore_errors=True)
 
 
 def run_model_stage(stage, settings: StageSettings, contract, *, model, payload, skill_text="", record=None):

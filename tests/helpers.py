@@ -12,8 +12,13 @@ import workflow.course  # noqa: F401  (puts the course on sys.path; fails clearl
 
 
 class ScriptedModel(FakeMessagesListChatModel):
-    """Returns the given messages in order and records which tools each turn was offered."""
+    """Returns the given messages in order and records which tools each turn was offered and what it saw."""
     offered: list[list[str]] = Field(default_factory=list)
+    seen: list[list] = Field(default_factory=list)
+
+    def _generate(self, messages, *args, **kwargs):
+        self.seen.append(list(messages))
+        return super()._generate(messages, *args, **kwargs)
 
     def bind_tools(self, tools, **kwargs):
         self.offered.append([getattr(tool, "name", None) or tool.get("name") for tool in tools])
