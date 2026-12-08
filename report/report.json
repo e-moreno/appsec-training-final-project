@@ -1,0 +1,93 @@
+{
+  "status": "complete",
+  "summary": "Static review of unrestricted file upload (CWE-434) across the VTM taskManager upload and profile endpoints. Six supported decisions (C-1, C-3, C-6, C-10, C-12, C-14) describe two upload paths that accept client-controlled file names and types with no extension allow-list or content validation and store them under MEDIA_ROOT, returning a MEDIA_URL path: the project file upload at /taskManager/<project_id>/upload/ (EP-1) and the profile picture upload at /taskManager/profile/<user_id> (EP-3). These are reported as two findings. Seven candidates were rejected as out-of-scope for CWE-434 (path traversal, command injection, SSRF, stored-XSS serving configuration, and missing-authorization serving) and are preserved in the decision ledger; related observations (CWE-22, CWE-78, CWE-918, CWE-639, CWE-79, CWE-306) are not upgraded to CWE-434 findings. No runtime testing was performed and no server-side execution of uploaded files was demonstrated.",
+  "findings": [
+    {
+      "id": "F-1",
+      "decision_ids": [
+        "C-1",
+        "C-3",
+        "C-6"
+      ],
+      "title": "Unrestricted file upload of project files with client-controlled name and extension",
+      "cwe": "CWE-434",
+      "severity": "medium",
+      "endpoint": "POST /taskManager/<project_id>/upload/",
+      "evidence": [
+        {
+          "file": "taskManager/forms.py",
+          "start_line": 65,
+          "end_line": 75
+        },
+        {
+          "file": "taskManager/views.py",
+          "start_line": 259,
+          "end_line": 261
+        },
+        {
+          "file": "taskManager/views.py",
+          "start_line": 279,
+          "end_line": 282
+        },
+        {
+          "file": "taskManager/misc.py",
+          "start_line": 14,
+          "end_line": 31
+        },
+        {
+          "file": "taskManager/forms.py",
+          "start_line": 67,
+          "end_line": 68
+        }
+      ],
+      "prerequisites": "An authenticated user (@login_required) who is a member of the target project (proj.users_assigned.filter(id=request.user.id).exists()). The attacker submits a multipart POST to the upload endpoint with a file and a client-supplied `name` field; ProjectFileForm.clean() only enforces that exactly one of file/url is supplied.",
+      "impact": "The uploaded file's extension is taken from the client-supplied file name and the stored name is built from the client-supplied `name` POST field, with no extension allow-list, content check, or FileExtensionValidator. The file is written under MEDIA_ROOT and a MEDIA_URL path is returned, so the attacker controls the stored name and type and the file is retrievable. Potential impact is limited to storing attacker-chosen content in the media location; server-side execution of the uploaded file was not demonstrated and depends on deployment/serving configuration.",
+      "remediation": "Enforce a server-side allow-list of permitted extensions and MIME types (e.g. django.core.validators.FileExtensionValidator plus content-type/magic-byte checks) on ProjectFileForm.file. Generate the stored file name server-side (e.g. a UUID plus a validated extension) instead of using the client-supplied `name` and file name. Store uploads outside the web root or serve them with Content-Disposition: attachment from a separate origin."
+    },
+    {
+      "id": "F-2",
+      "decision_ids": [
+        "C-10",
+        "C-12",
+        "C-14"
+      ],
+      "title": "Unrestricted profile picture upload with client-controlled file name and type",
+      "cwe": "CWE-434",
+      "severity": "medium",
+      "endpoint": "POST /taskManager/profile/<user_id>",
+      "evidence": [
+        {
+          "file": "taskManager/forms.py",
+          "start_line": 85,
+          "end_line": 85
+        },
+        {
+          "file": "taskManager/views.py",
+          "start_line": 793,
+          "end_line": 799
+        },
+        {
+          "file": "taskManager/views.py",
+          "start_line": 820,
+          "end_line": 822
+        },
+        {
+          "file": "taskManager/misc.py",
+          "start_line": 33,
+          "end_line": 51
+        }
+      ],
+      "prerequisites": "Any authenticated user (@login_required on profile_by_id; no ownership check on user_id). The attacker submits a multipart POST with a `picture` file; ProfileForm.picture is a plain FileField with no validators, and the view performs no type check before calling store_uploaded_img.",
+      "impact": "The client-supplied file name from request.FILES['picture'].name is passed as the destination name to store_uploaded_img, which writes the file under MEDIA_ROOT and returns a MEDIA_URL path, so the file is retrievable. No extension or content allow-list is applied, so an attacker can store arbitrary content types (e.g. .html or .svg) in the media location. Potential impact is limited to storing attacker-chosen content; execution or stored-XSS impact depends on how media is served and was not demonstrated at runtime.",
+      "remediation": "Add an image-specific validator to ProfileForm.picture (FileExtensionValidator for image types plus content/magic-byte verification and size limits). Generate the stored file name server-side rather than using the uploaded file's name. Serve media from a separate origin or with Content-Disposition: attachment, and add an ownership check on user_id in profile_by_id."
+    }
+  ],
+  "limitations": [
+    "Static source review only; no runtime testing or exploit execution was performed, and server-side execution of uploaded files was not demonstrated.",
+    "Coverage is discovery-dependent: only the entry points in the supplied inventory (EP-1 through EP-5) were considered; other upload paths may exist outside this scope.",
+    "The URL-fetch upload path (EP-2) and the /mcp endpoints (EP-4, EP-5) produced no supported CWE-434 decisions in this review; their applicability to unrestricted upload is not established here.",
+    "Deployment and file-serving configuration (whether MEDIA_ROOT is served by a web server that executes scripts, and whether media is served from the application origin) was not verified; impact of stored content therefore remains bounded to storage and retrievability.",
+    "Rejected decisions C-2, C-4, C-5, C-11, C-13, C-15, C-16 and the related observations (CWE-22, CWE-78, CWE-918, CWE-639, CWE-79, CWE-306) are preserved in the decision ledger and are not upgraded to CWE-434 findings; they may warrant separate assessment.",
+    "No unresolved decisions remain in the catalog; all supported decisions are covered exactly once."
+  ]
+}

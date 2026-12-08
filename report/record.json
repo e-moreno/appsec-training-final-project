@@ -1,0 +1,1898 @@
+{
+  "run_id": "20261208T163045Z-84e7f1",
+  "started_at": "2026-12-08T16:30:46.205014+00:00",
+  "configuration": {
+    "model": "deepseek-v4.1-flash-1017",
+    "timeout_seconds_default": 120,
+    "target": "vtm",
+    "target_sha": "3bafac533942b33f8217c5a5392f02f696e81ca0",
+    "workflow_sha": "da51b2f80b18d7cb7c98ea6030a24b89025fb875",
+    "prompts_sha256": "66ffdfac31441a5d8aa267faebad6b661e0d66f248316ebd02bfbd9629af2308",
+    "skills_sha256": "d63c270d1c2dc56e0d348eea41795531aef22524d6cce5c37049f911f8f5148b",
+    "rules_sha256": "d677b98947dc9b09d8f7adcece162edf9e7d11963df5ffcb630004f3e096307b",
+    "stages": {
+      "discovery": {
+        "limits": {
+          "model_calls": 8,
+          "tool_calls": 30,
+          "seconds": 420
+        },
+        "tools": [
+          "ls",
+          "read_file",
+          "glob",
+          "grep"
+        ],
+        "skills": [
+          "application-discovery",
+          "django-security"
+        ]
+      },
+      "scan": {
+        "limits": {
+          "model_calls": 0,
+          "tool_calls": 2,
+          "seconds": 120
+        },
+        "tools": [],
+        "skills": [
+          "semgrep-upload-scan"
+        ]
+      },
+      "verification": {
+        "limits": {
+          "model_calls": 3,
+          "tool_calls": 8,
+          "seconds": 130
+        },
+        "tools": [
+          "ls",
+          "read_file",
+          "glob",
+          "grep",
+          "scan_uploads"
+        ],
+        "skills": [
+          "file-upload-review",
+          "semgrep-upload-scan",
+          "django-security"
+        ]
+      },
+      "reporting": {
+        "limits": {
+          "model_calls": 2,
+          "tool_calls": 1,
+          "seconds": 120
+        },
+        "tools": [
+          "get_verified_decisions"
+        ],
+        "skills": [
+          "verified-security-report"
+        ]
+      }
+    }
+  },
+  "stages": [
+    {
+      "stage": "discovery",
+      "status": "loaded",
+      "source": "/Users/nishug/projects/nextgen/nextgen/scripts/exercise-00a/results/final-project/20261208T162850Z-8b4388/inventory.json"
+    },
+    {
+      "stage": "scan",
+      "started_at": "2026-12-08T16:30:46.268609+00:00",
+      "status": "complete",
+      "error": null,
+      "details": null,
+      "model_invocations": 0,
+      "turn_usage": [],
+      "tool_requests": [
+        {
+          "name": "semgrep_rule_tests",
+          "arguments": {},
+          "status": "ok",
+          "seconds": 2.799
+        },
+        {
+          "name": "scan_uploads",
+          "arguments": {
+            "mode": "inventory",
+            "repo": "vtm"
+          },
+          "status": "ok",
+          "seconds": 2.032
+        }
+      ],
+      "reads": [],
+      "final_message": null,
+      "artifact": {
+        "candidates": [
+          {
+            "id": "C-1",
+            "entry_point_id": "EP-1",
+            "rule_id": "django-filefield-without-validators",
+            "severity": "WARNING",
+            "message": "This FileField has no validators, so Django accepts any file type and extension. Add FileExtensionValidator(allowed_extensions=[...]) and a content check, or validate in clean().",
+            "location": {
+              "file": "taskManager/forms.py",
+              "start_line": 68,
+              "end_line": 68
+            },
+            "related": []
+          },
+          {
+            "id": "C-2",
+            "entry_point_id": "EP-1",
+            "rule_id": "django-upload-helper-path-traversal",
+            "severity": "WARNING",
+            "message": "Storage helper 'store_uploaded_file' writes to a path built from its 'title' parameter without sanitizing it. A client-supplied name with '../' or an absolute path can write outside the upload directory, and an absolute name replaces the directory entirely (os.path.join). Use a server-generated name or os.path.basename, and check the resolved path stays under the upload root.",
+            "location": {
+              "file": "taskManager/misc.py",
+              "start_line": 21,
+              "end_line": 21
+            },
+            "related": []
+          },
+          {
+            "id": "C-3",
+            "entry_point_id": "EP-1",
+            "rule_id": "django-upload-helper-unsanitized-name",
+            "severity": "WARNING",
+            "message": "Storage helper 'store_uploaded_file' builds the destination path from its 'title' parameter without sanitizing or allow-listing it. If callers pass a client-supplied file name, the client controls the stored file's name, extension and location. Check the callers of 'store_uploaded_file'.",
+            "location": {
+              "file": "taskManager/misc.py",
+              "start_line": 21,
+              "end_line": 21
+            },
+            "related": []
+          },
+          {
+            "id": "C-4",
+            "entry_point_id": "EP-1",
+            "rule_id": "django-upload-helper-os-system-command",
+            "severity": "ERROR",
+            "message": "Storage helper 'store_uploaded_file' puts its 'title' parameter into a shell command. A client-supplied file name can inject shell syntax (for example \"; rm -rf\" or \"$(...)\"). Use shutil.move, or pass the arguments as a list with shell=False, and allow-list the name.",
+            "location": {
+              "file": "taskManager/misc.py",
+              "start_line": 24,
+              "end_line": 29
+            },
+            "related": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 21,
+                "end_line": 21
+              }
+            ]
+          },
+          {
+            "id": "C-5",
+            "entry_point_id": "EP-1",
+            "rule_id": "django-upload-url-ssrf",
+            "severity": "ERROR",
+            "message": "A URL from the request is fetched by the server ('$SINK') with no allow-list of hosts or schemes. An attacker can point it at internal services or cloud metadata endpoints. Allow-list the scheme and host, block private address ranges, and do not follow redirects to other hosts.",
+            "location": {
+              "file": "taskManager/views.py",
+              "start_line": 269,
+              "end_line": 269
+            },
+            "related": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 21,
+                "end_line": 21
+              }
+            ]
+          },
+          {
+            "id": "C-6",
+            "entry_point_id": "EP-1",
+            "rule_id": "django-upload-client-controlled-filename",
+            "severity": "ERROR",
+            "message": "A file name or extension taken from the request reaches a file write or storage call without an allow-list check on the extension or content. An attacker can choose the stored name and type (for example .html, .svg or .py), which enables stored XSS from the media origin, overwriting files, or code execution if the directory is executable. Generate the stored name on the server (for example uuid4()), allow-list extensions and verify the content type, and serve uploads from a separate origin with Content-Disposition.",
+            "location": {
+              "file": "taskManager/views.py",
+              "start_line": 282,
+              "end_line": 282
+            },
+            "related": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 21,
+                "end_line": 21
+              }
+            ]
+          },
+          {
+            "id": "C-7",
+            "entry_point_id": "EP-2",
+            "rule_id": "django-filefield-without-validators",
+            "severity": "WARNING",
+            "message": "This FileField has no validators, so Django accepts any file type and extension. Add FileExtensionValidator(allowed_extensions=[...]) and a content check, or validate in clean().",
+            "location": {
+              "file": "taskManager/forms.py",
+              "start_line": 68,
+              "end_line": 68
+            },
+            "related": []
+          },
+          {
+            "id": "C-8",
+            "entry_point_id": "EP-2",
+            "rule_id": "django-upload-helper-path-traversal",
+            "severity": "WARNING",
+            "message": "Storage helper 'store_url_data' writes to a path built from its 'name' parameter without sanitizing it. A client-supplied name with '../' or an absolute path can write outside the upload directory, and an absolute name replaces the directory entirely (os.path.join). Use a server-generated name or os.path.basename, and check the resolved path stays under the upload root.",
+            "location": {
+              "file": "taskManager/misc.py",
+              "start_line": 60,
+              "end_line": 60
+            },
+            "related": []
+          },
+          {
+            "id": "C-9",
+            "entry_point_id": "EP-2",
+            "rule_id": "django-upload-helper-unsanitized-name",
+            "severity": "WARNING",
+            "message": "Storage helper 'store_url_data' builds the destination path from its 'name' parameter without sanitizing or allow-listing it. If callers pass a client-supplied file name, the client controls the stored file's name, extension and location. Check the callers of 'store_url_data'.",
+            "location": {
+              "file": "taskManager/misc.py",
+              "start_line": 60,
+              "end_line": 60
+            },
+            "related": []
+          },
+          {
+            "id": "C-10",
+            "entry_point_id": "EP-3",
+            "rule_id": "django-filefield-without-validators",
+            "severity": "WARNING",
+            "message": "This FileField has no validators, so Django accepts any file type and extension. Add FileExtensionValidator(allowed_extensions=[...]) and a content check, or validate in clean().",
+            "location": {
+              "file": "taskManager/forms.py",
+              "start_line": 85,
+              "end_line": 85
+            },
+            "related": []
+          },
+          {
+            "id": "C-11",
+            "entry_point_id": "EP-3",
+            "rule_id": "django-upload-helper-path-traversal",
+            "severity": "WARNING",
+            "message": "Storage helper 'store_uploaded_img' writes to a path built from its 'title' parameter without sanitizing it. A client-supplied name with '../' or an absolute path can write outside the upload directory, and an absolute name replaces the directory entirely (os.path.join). Use a server-generated name or os.path.basename, and check the resolved path stays under the upload root.",
+            "location": {
+              "file": "taskManager/misc.py",
+              "start_line": 41,
+              "end_line": 41
+            },
+            "related": []
+          },
+          {
+            "id": "C-12",
+            "entry_point_id": "EP-3",
+            "rule_id": "django-upload-helper-unsanitized-name",
+            "severity": "WARNING",
+            "message": "Storage helper 'store_uploaded_img' builds the destination path from its 'title' parameter without sanitizing or allow-listing it. If callers pass a client-supplied file name, the client controls the stored file's name, extension and location. Check the callers of 'store_uploaded_img'.",
+            "location": {
+              "file": "taskManager/misc.py",
+              "start_line": 41,
+              "end_line": 41
+            },
+            "related": []
+          },
+          {
+            "id": "C-13",
+            "entry_point_id": "EP-3",
+            "rule_id": "django-upload-helper-os-system-command",
+            "severity": "ERROR",
+            "message": "Storage helper 'store_uploaded_img' puts its 'title' parameter into a shell command. A client-supplied file name can inject shell syntax (for example \"; rm -rf\" or \"$(...)\"). Use shutil.move, or pass the arguments as a list with shell=False, and allow-list the name.",
+            "location": {
+              "file": "taskManager/misc.py",
+              "start_line": 44,
+              "end_line": 49
+            },
+            "related": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 41,
+                "end_line": 41
+              }
+            ]
+          },
+          {
+            "id": "C-14",
+            "entry_point_id": "EP-3",
+            "rule_id": "django-upload-client-controlled-filename",
+            "severity": "ERROR",
+            "message": "A file name or extension taken from the request reaches a file write or storage call without an allow-list check on the extension or content. An attacker can choose the stored name and type (for example .html, .svg or .py), which enables stored XSS from the media origin, overwriting files, or code execution if the directory is executable. Generate the stored name on the server (for example uuid4()), allow-list extensions and verify the content type, and serve uploads from a separate origin with Content-Disposition.",
+            "location": {
+              "file": "taskManager/views.py",
+              "start_line": 821,
+              "end_line": 821
+            },
+            "related": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 41,
+                "end_line": 41
+              }
+            ]
+          },
+          {
+            "id": "C-15",
+            "entry_point_id": null,
+            "rule_id": "django-media-served-from-app-origin",
+            "severity": "INFO",
+            "message": "MEDIA_ROOT is served by the application under MEDIA_URL. Uploaded .html or .svg files will be served from the application's own origin, so an unrestricted upload becomes stored XSS. Serve user uploads from a separate domain, or force Content-Disposition: attachment.",
+            "location": {
+              "file": "taskManager/urls.py",
+              "start_line": 41,
+              "end_line": 41
+            },
+            "related": []
+          },
+          {
+            "id": "C-16",
+            "entry_point_id": null,
+            "rule_id": "django-media-served-without-auth",
+            "severity": "WARNING",
+            "message": "MEDIA_ROOT is served directly under MEDIA_URL, so the project membership check used by the download view is skipped. Anyone with a file's URL can read it. Serve uploads through a view that checks membership, or disable the static() route outside DEBUG.",
+            "location": {
+              "file": "taskManager/urls.py",
+              "start_line": 41,
+              "end_line": 41
+            },
+            "related": []
+          }
+        ],
+        "scanned_files": [
+          "mcp_server/tools.py",
+          "mcp_server/views.py",
+          "taskManager/views.py",
+          "taskManager/misc.py",
+          "taskManager/forms.py",
+          "taskManager/models.py",
+          "taskManager/settings.py",
+          "taskManager/urls.py",
+          "taskManager/taskManager_urls.py"
+        ],
+        "warnings": [],
+        "scan_errors": 0,
+        "rules_sha256": "e6acf206150f7dedad0956c3e0fe32f900ac3746e48f1ce2e642b14cbbceb2ce",
+        "semgrep_version": "1.188.0"
+      },
+      "seconds": 4.831,
+      "budget_overrun": false,
+      "rule_tests": "8/8: \u2713 All tests passed",
+      "warnings": [],
+      "completed_at": "2026-12-08T16:30:51.100036+00:00"
+    },
+    {
+      "stage": "reporting",
+      "started_at": "2026-12-08T16:31:45.896651+00:00",
+      "status": "complete",
+      "error": null,
+      "details": null,
+      "model_invocations": 2,
+      "turn_usage": [
+        {
+          "input_tokens": 3829,
+          "output_tokens": 107,
+          "total_tokens": 3936,
+          "input_token_details": {
+            "cache_read": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          },
+          "finish_reason": "tool_calls"
+        },
+        {
+          "input_tokens": 6092,
+          "output_tokens": 1368,
+          "total_tokens": 7460,
+          "input_token_details": {
+            "cache_read": 0
+          },
+          "output_token_details": {},
+          "finish_reason": "stop"
+        }
+      ],
+      "tool_requests": [
+        {
+          "name": "get_verified_decisions",
+          "arguments": {
+            "candidate_ids": [
+              "C-1",
+              "C-2",
+              "C-3",
+              "C-4",
+              "C-5",
+              "C-6",
+              "C-10",
+              "C-11",
+              "C-12",
+              "C-13",
+              "C-14",
+              "C-15",
+              "C-16"
+            ]
+          },
+          "status": "ok",
+          "result_chars": 9358
+        }
+      ],
+      "reads": [],
+      "final_message": "{\"status\":\"complete\",\"summary\":\"Static review of unrestricted file upload (CWE-434) across the VTM taskManager upload and profile endpoints. Six supported decisions (C-1, C-3, C-6, C-10, C-12, C-14) describe two upload paths that accept client-controlled file names and types with no extension allow-list or content validation and store them under MEDIA_ROOT, returning a MEDIA_URL path: the project file upload at /taskManager/<project_id>/upload/ (EP-1) and the profile picture upload at /taskManager/profile/<user_id> (EP-3). These are reported as two findings. Seven candidates were rejected as out-of-scope for CWE-434 (path traversal, command injection, SSRF, stored-XSS serving configuration, and missing-authorization serving) and are preserved in the decision ledger; related observations (CWE-22, CWE-78, CWE-918, CWE-639, CWE-79, CWE-306) are not upgraded to CWE-434 findings. No runtime testing was performed and no server-side execution of uploaded files was demonstrated.\",\"findings\":[{\"id\":\"F-1\",\"decision_ids\":[\"C-1\",\"C-3\",\"C-6\"],\"title\":\"Unrestricted file upload of project files with client-controlled name and extension\",\"cwe\":\"CWE-434\",\"severity\":\"medium\",\"endpoint\":\"POST /taskManager/<project_id>/upload/\",\"evidence\":[{\"file\":\"taskManager/forms.py\",\"start_line\":65,\"end_line\":75},{\"file\":\"taskManager/views.py\",\"start_line\":259,\"end_line\":261},{\"file\":\"taskManager/views.py\",\"start_line\":279,\"end_line\":282},{\"file\":\"taskManager/misc.py\",\"start_line\":14,\"end_line\":31},{\"file\":\"taskManager/forms.py\",\"start_line\":67,\"end_line\":68}],\"prerequisites\":\"An authenticated user (@login_required) who is a member of the target project (proj.users_assigned.filter(id=request.user.id).exists()). The attacker submits a multipart POST to the upload endpoint with a file and a client-supplied `name` field; ProjectFileForm.clean() only enforces that exactly one of file/url is supplied.\",\"impact\":\"The uploaded file's extension is taken from the client-supplied file name and the stored name is built from the client-supplied `name` POST field, with no extension allow-list, content check, or FileExtensionValidator. The file is written under MEDIA_ROOT and a MEDIA_URL path is returned, so the attacker controls the stored name and type and the file is retrievable. Potential impact is limited to storing attacker-chosen content in the media location; server-side execution of the uploaded file was not demonstrated and depends on deployment/serving configuration.\",\"remediation\":\"Enforce a server-side allow-list of permitted extensions and MIME types (e.g. django.core.validators.FileExtensionValidator plus content-type/magic-byte checks) on ProjectFileForm.file. Generate the stored file name server-side (e.g. a UUID plus a validated extension) instead of using the client-supplied `name` and file name. Store uploads outside the web root or serve them with Content-Disposition: attachment from a separate origin.\"},{\"id\":\"F-2\",\"decision_ids\":[\"C-10\",\"C-12\",\"C-14\"],\"title\":\"Unrestricted profile picture upload with client-controlled file name and type\",\"cwe\":\"CWE-434\",\"severity\":\"medium\",\"endpoint\":\"POST /taskManager/profile/<user_id>\",\"evidence\":[{\"file\":\"taskManager/forms.py\",\"start_line\":85,\"end_line\":85},{\"file\":\"taskManager/views.py\",\"start_line\":793,\"end_line\":799},{\"file\":\"taskManager/views.py\",\"start_line\":820,\"end_line\":822},{\"file\":\"taskManager/misc.py\",\"start_line\":33,\"end_line\":51}],\"prerequisites\":\"Any authenticated user (@login_required on profile_by_id; no ownership check on user_id). The attacker submits a multipart POST with a `picture` file; ProfileForm.picture is a plain FileField with no validators, and the view performs no type check before calling store_uploaded_img.\",\"impact\":\"The client-supplied file name from request.FILES['picture'].name is passed as the destination name to store_uploaded_img, which writes the file under MEDIA_ROOT and returns a MEDIA_URL path, so the file is retrievable. No extension or content allow-list is applied, so an attacker can store arbitrary content types (e.g. .html or .svg) in the media location. Potential impact is limited to storing attacker-chosen content; execution or stored-XSS impact depends on how media is served and was not demonstrated at runtime.\",\"remediation\":\"Add an image-specific validator to ProfileForm.picture (FileExtensionValidator for image types plus content/magic-byte verification and size limits). Generate the stored file name server-side rather than using the uploaded file's name. Serve media from a separate origin or with Content-Disposition: attachment, and add an ownership check on user_id in profile_by_id.\"}],\"limitations\":[\"Static source review only; no runtime testing or exploit execution was performed, and server-side execution of uploaded files was not demonstrated.\",\"Coverage is discovery-dependent: only the entry points in the supplied inventory (EP-1 through EP-5) were considered; other upload paths may exist outside this scope.\",\"The URL-fetch upload path (EP-2) and the /mcp endpoints (EP-4, EP-5) produced no supported CWE-434 decisions in this review; their applicability to unrestricted upload is not established here.\",\"Deployment and file-serving configuration (whether MEDIA_ROOT is served by a web server that executes scripts, and whether media is served from the application origin) was not verified; impact of stored content therefore remains bounded to storage and retrievability.\",\"Rejected decisions C-2, C-4, C-5, C-11, C-13, C-15, C-16 and the related observations (CWE-22, CWE-78, CWE-918, CWE-639, CWE-79, CWE-306) are preserved in the decision ledger and are not upgraded to CWE-434 findings; they may warrant separate assessment.\",\"No unresolved decisions remain in the catalog; all supported decisions are covered exactly once.\"]}",
+      "artifact": {
+        "status": "complete",
+        "summary": "Static review of unrestricted file upload (CWE-434) across the VTM taskManager upload and profile endpoints. Six supported decisions (C-1, C-3, C-6, C-10, C-12, C-14) describe two upload paths that accept client-controlled file names and types with no extension allow-list or content validation and store them under MEDIA_ROOT, returning a MEDIA_URL path: the project file upload at /taskManager/<project_id>/upload/ (EP-1) and the profile picture upload at /taskManager/profile/<user_id> (EP-3). These are reported as two findings. Seven candidates were rejected as out-of-scope for CWE-434 (path traversal, command injection, SSRF, stored-XSS serving configuration, and missing-authorization serving) and are preserved in the decision ledger; related observations (CWE-22, CWE-78, CWE-918, CWE-639, CWE-79, CWE-306) are not upgraded to CWE-434 findings. No runtime testing was performed and no server-side execution of uploaded files was demonstrated.",
+        "findings": [
+          {
+            "id": "F-1",
+            "decision_ids": [
+              "C-1",
+              "C-3",
+              "C-6"
+            ],
+            "title": "Unrestricted file upload of project files with client-controlled name and extension",
+            "cwe": "CWE-434",
+            "severity": "medium",
+            "endpoint": "POST /taskManager/<project_id>/upload/",
+            "evidence": [
+              {
+                "file": "taskManager/forms.py",
+                "start_line": 65,
+                "end_line": 75
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 259,
+                "end_line": 261
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 279,
+                "end_line": 282
+              },
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 14,
+                "end_line": 31
+              },
+              {
+                "file": "taskManager/forms.py",
+                "start_line": 67,
+                "end_line": 68
+              }
+            ],
+            "prerequisites": "An authenticated user (@login_required) who is a member of the target project (proj.users_assigned.filter(id=request.user.id).exists()). The attacker submits a multipart POST to the upload endpoint with a file and a client-supplied `name` field; ProjectFileForm.clean() only enforces that exactly one of file/url is supplied.",
+            "impact": "The uploaded file's extension is taken from the client-supplied file name and the stored name is built from the client-supplied `name` POST field, with no extension allow-list, content check, or FileExtensionValidator. The file is written under MEDIA_ROOT and a MEDIA_URL path is returned, so the attacker controls the stored name and type and the file is retrievable. Potential impact is limited to storing attacker-chosen content in the media location; server-side execution of the uploaded file was not demonstrated and depends on deployment/serving configuration.",
+            "remediation": "Enforce a server-side allow-list of permitted extensions and MIME types (e.g. django.core.validators.FileExtensionValidator plus content-type/magic-byte checks) on ProjectFileForm.file. Generate the stored file name server-side (e.g. a UUID plus a validated extension) instead of using the client-supplied `name` and file name. Store uploads outside the web root or serve them with Content-Disposition: attachment from a separate origin."
+          },
+          {
+            "id": "F-2",
+            "decision_ids": [
+              "C-10",
+              "C-12",
+              "C-14"
+            ],
+            "title": "Unrestricted profile picture upload with client-controlled file name and type",
+            "cwe": "CWE-434",
+            "severity": "medium",
+            "endpoint": "POST /taskManager/profile/<user_id>",
+            "evidence": [
+              {
+                "file": "taskManager/forms.py",
+                "start_line": 85,
+                "end_line": 85
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 793,
+                "end_line": 799
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 820,
+                "end_line": 822
+              },
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 33,
+                "end_line": 51
+              }
+            ],
+            "prerequisites": "Any authenticated user (@login_required on profile_by_id; no ownership check on user_id). The attacker submits a multipart POST with a `picture` file; ProfileForm.picture is a plain FileField with no validators, and the view performs no type check before calling store_uploaded_img.",
+            "impact": "The client-supplied file name from request.FILES['picture'].name is passed as the destination name to store_uploaded_img, which writes the file under MEDIA_ROOT and returns a MEDIA_URL path, so the file is retrievable. No extension or content allow-list is applied, so an attacker can store arbitrary content types (e.g. .html or .svg) in the media location. Potential impact is limited to storing attacker-chosen content; execution or stored-XSS impact depends on how media is served and was not demonstrated at runtime.",
+            "remediation": "Add an image-specific validator to ProfileForm.picture (FileExtensionValidator for image types plus content/magic-byte verification and size limits). Generate the stored file name server-side rather than using the uploaded file's name. Serve media from a separate origin or with Content-Disposition: attachment, and add an ownership check on user_id in profile_by_id."
+          }
+        ],
+        "limitations": [
+          "Static source review only; no runtime testing or exploit execution was performed, and server-side execution of uploaded files was not demonstrated.",
+          "Coverage is discovery-dependent: only the entry points in the supplied inventory (EP-1 through EP-5) were considered; other upload paths may exist outside this scope.",
+          "The URL-fetch upload path (EP-2) and the /mcp endpoints (EP-4, EP-5) produced no supported CWE-434 decisions in this review; their applicability to unrestricted upload is not established here.",
+          "Deployment and file-serving configuration (whether MEDIA_ROOT is served by a web server that executes scripts, and whether media is served from the application origin) was not verified; impact of stored content therefore remains bounded to storage and retrievability.",
+          "Rejected decisions C-2, C-4, C-5, C-11, C-13, C-15, C-16 and the related observations (CWE-22, CWE-78, CWE-918, CWE-639, CWE-79, CWE-306) are preserved in the decision ledger and are not upgraded to CWE-434 findings; they may warrant separate assessment.",
+          "No unresolved decisions remain in the catalog; all supported decisions are covered exactly once."
+        ]
+      },
+      "seconds": 10.348,
+      "budget_overrun": false,
+      "completed_at": "2026-12-08T16:31:56.244730+00:00"
+    }
+  ],
+  "verification_tasks": [
+    {
+      "stage": "verification",
+      "started_at": "2026-12-08T16:30:51.108902+00:00",
+      "status": "complete",
+      "error": null,
+      "details": null,
+      "model_invocations": 3,
+      "turn_usage": [
+        {
+          "input_tokens": 4335,
+          "output_tokens": 259,
+          "total_tokens": 4594,
+          "input_token_details": {
+            "cache_read": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          },
+          "finish_reason": "tool_calls"
+        },
+        {
+          "input_tokens": 6850,
+          "output_tokens": 167,
+          "total_tokens": 7017,
+          "input_token_details": {
+            "cache_read": 0
+          },
+          "output_token_details": {},
+          "finish_reason": "tool_calls"
+        },
+        {
+          "input_tokens": 5989,
+          "output_tokens": 1235,
+          "total_tokens": 7224,
+          "input_token_details": {
+            "cache_read": 1152
+          },
+          "output_token_details": {},
+          "finish_reason": "stop"
+        }
+      ],
+      "tool_requests": [
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/skills/file-upload-review/SKILL.md",
+            "limit": 1000
+          },
+          "status": "ok",
+          "result_chars": 2245,
+          "read": {
+            "file": "skills/file-upload-review/SKILL.md",
+            "start_line": 1,
+            "end_line": 35
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/views.py",
+            "offset": 240,
+            "limit": 70
+          },
+          "status": "ok",
+          "result_chars": 3454,
+          "read": {
+            "file": "taskManager/views.py",
+            "start_line": 241,
+            "end_line": 310
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/misc.py",
+            "limit": 60
+          },
+          "status": "ok",
+          "result_chars": 2112,
+          "read": {
+            "file": "taskManager/misc.py",
+            "start_line": 1,
+            "end_line": 60
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/forms.py",
+            "offset": 50,
+            "limit": 40
+          },
+          "status": "ok",
+          "result_chars": 1437,
+          "read": {
+            "file": "taskManager/forms.py",
+            "start_line": 51,
+            "end_line": 86
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/taskManager/settings.py",
+            "limit": 200
+          },
+          "status": "error",
+          "result_chars": 60
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/taskManager/urls.py",
+            "limit": 40
+          },
+          "status": "error",
+          "result_chars": 56
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/urls.py",
+            "limit": 40
+          },
+          "status": "ok",
+          "result_chars": 1987,
+          "read": {
+            "file": "taskManager/urls.py",
+            "start_line": 1,
+            "end_line": 40
+          }
+        }
+      ],
+      "reads": [
+        {
+          "file": "skills/file-upload-review/SKILL.md",
+          "start_line": 1,
+          "end_line": 35
+        },
+        {
+          "file": "taskManager/views.py",
+          "start_line": 241,
+          "end_line": 310
+        },
+        {
+          "file": "taskManager/misc.py",
+          "start_line": 1,
+          "end_line": 60
+        },
+        {
+          "file": "taskManager/forms.py",
+          "start_line": 51,
+          "end_line": 86
+        },
+        {
+          "file": "taskManager/urls.py",
+          "start_line": 1,
+          "end_line": 40
+        }
+      ],
+      "final_message": "{\"status\":\"complete\",\"decisions\":[{\"candidate_id\":\"C-1\",\"outcome\":\"supported\",\"explanation\":\"ProjectFileForm declares `file = forms.FileField(required=False)` with no validators, and its clean() only enforces that exactly one of file/url is supplied \u2014 no extension allow-list, content check or FileExtensionValidator. The view then takes the client-supplied file name's extension and the client-supplied `name` POST field to build the stored name, and writes it under MEDIA_ROOT via store_uploaded_file, returning a MEDIA_URL path. So the client controls the stored name/type, nothing restricts the type, and the file is stored in a retrievable media location.\",\"evidence\":[{\"file\":\"taskManager/forms.py\",\"start_line\":65,\"end_line\":75},{\"file\":\"taskManager/views.py\",\"start_line\":259,\"end_line\":261},{\"file\":\"taskManager/views.py\",\"start_line\":279,\"end_line\":282},{\"file\":\"taskManager/misc.py\",\"start_line\":14,\"end_line\":31}],\"unresolved_assumptions\":[]},{\"candidate_id\":\"C-2\",\"outcome\":\"rejected\",\"explanation\":\"This candidate is a path-traversal (CWE-22) claim about the storage helper, not an unrestricted-upload (CWE-434) finding. The helper does build the destination with os.path.join(upload_dir_path, title) from the client-controlled title, but that is a name-safety issue recorded as a related observation, not a decision on unrestricted upload. It is rejected as an upload decision.\",\"evidence\":[{\"file\":\"taskManager/misc.py\",\"start_line\":16,\"end_line\":21},{\"file\":\"taskManager/views.py\",\"start_line\":280,\"end_line\":282}],\"unresolved_assumptions\":[]},{\"candidate_id\":\"C-3\",\"outcome\":\"supported\",\"explanation\":\"store_uploaded_file builds the destination path from its `title` parameter with no sanitization or allow-list, and the caller passes `name = request.POST.get('name', False) + \\\".\\\" + extension` where extension comes from the client's uploaded file name. Thus the client controls the stored file's name and extension. Combined with the FileField having no validators (C-1) and the file being written under MEDIA_ROOT and returned as a MEDIA_URL path, this is an unrestricted upload.\",\"evidence\":[{\"file\":\"taskManager/misc.py\",\"start_line\":14,\"end_line\":21},{\"file\":\"taskManager/misc.py\",\"start_line\":30,\"end_line\":31},{\"file\":\"taskManager/views.py\",\"start_line\":280,\"end_line\":282},{\"file\":\"taskManager/forms.py\",\"start_line\":67,\"end_line\":68}],\"unresolved_assumptions\":[]},{\"candidate_id\":\"C-4\",\"outcome\":\"rejected\",\"explanation\":\"The os.system call in store_uploaded_file is a command-injection (CWE-78) issue on the upload path, not an unrestricted file upload (CWE-434). It is recorded as a related observation rather than a decision.\",\"evidence\":[{\"file\":\"taskManager/misc.py\",\"start_line\":24,\"end_line\":29}],\"unresolved_assumptions\":[]},{\"candidate_id\":\"C-5\",\"outcome\":\"rejected\",\"explanation\":\"The requests.get(url) at views.py:269 is a server-side request forgery (CWE-918) issue, not an unrestricted file upload. It is recorded as a related observation rather than a decision.\",\"evidence\":[{\"file\":\"taskManager/views.py\",\"start_line\":263,\"end_line\":273}],\"unresolved_assumptions\":[]},{\"candidate_id\":\"C-6\",\"outcome\":\"supported\",\"explanation\":\"At views.py:280-282 the extension is taken from request.FILES['file'].name and the stored name is built from the client-supplied `name` POST field, then passed to store_uploaded_file, which writes it under MEDIA_ROOT with no extension allow-list or content check. The form's FileField has no validators and clean() only checks file-vs-url exclusivity. The helper returns a MEDIA_URL path, so the file is retrievable. Client controls the stored name and type, nothing restricts the type, and the file is stored in a retrievable location.\",\"evidence\":[{\"file\":\"taskManager/views.py\",\"start_line\":279,\"end_line\":282},{\"file\":\"taskManager/misc.py\",\"start_line\":14,\"end_line\":31},{\"file\":\"taskManager/forms.py\",\"start_line\":65,\"end_line\":75}],\"unresolved_assumptions\":[]}],\"related_observations\":[{\"cwe\":\"CWE-22\",\"description\":\"store_uploaded_file builds the destination with os.path.join(upload_dir_path, title) from the client-controlled title (name + extension from the request); a title containing '../' or an absolute path can escape the upload directory or replace it entirely.\",\"evidence\":[{\"file\":\"taskManager/misc.py\",\"start_line\":16,\"end_line\":21},{\"file\":\"taskManager/views.py\",\"start_line\":280,\"end_line\":282}]},{\"cwe\":\"CWE-78\",\"description\":\"store_uploaded_file concatenates the destination path (derived from the client-controlled title) into an os.system('mv ...') shell command, allowing shell metacharacter injection.\",\"evidence\":[{\"file\":\"taskManager/misc.py\",\"start_line\":24,\"end_line\":29}]},{\"cwe\":\"CWE-918\",\"description\":\"The upload view fetches a client-supplied URL with requests.get(url, timeout=15) with no host or scheme allow-list, allowing SSRF against internal services or metadata endpoints.\",\"evidence\":[{\"file\":\"taskManager/views.py\",\"start_line\":263,\"end_line\":273}]}]}",
+      "artifact": {
+        "status": "complete",
+        "decisions": [
+          {
+            "candidate_id": "C-1",
+            "outcome": "supported",
+            "explanation": "ProjectFileForm declares `file = forms.FileField(required=False)` with no validators, and its clean() only enforces that exactly one of file/url is supplied \u2014 no extension allow-list, content check or FileExtensionValidator. The view then takes the client-supplied file name's extension and the client-supplied `name` POST field to build the stored name, and writes it under MEDIA_ROOT via store_uploaded_file, returning a MEDIA_URL path. So the client controls the stored name/type, nothing restricts the type, and the file is stored in a retrievable media location.",
+            "evidence": [
+              {
+                "file": "taskManager/forms.py",
+                "start_line": 65,
+                "end_line": 75
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 259,
+                "end_line": 261
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 279,
+                "end_line": 282
+              },
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 14,
+                "end_line": 31
+              }
+            ],
+            "unresolved_assumptions": []
+          },
+          {
+            "candidate_id": "C-2",
+            "outcome": "rejected",
+            "explanation": "This candidate is a path-traversal (CWE-22) claim about the storage helper, not an unrestricted-upload (CWE-434) finding. The helper does build the destination with os.path.join(upload_dir_path, title) from the client-controlled title, but that is a name-safety issue recorded as a related observation, not a decision on unrestricted upload. It is rejected as an upload decision.",
+            "evidence": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 16,
+                "end_line": 21
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 280,
+                "end_line": 282
+              }
+            ],
+            "unresolved_assumptions": []
+          },
+          {
+            "candidate_id": "C-3",
+            "outcome": "supported",
+            "explanation": "store_uploaded_file builds the destination path from its `title` parameter with no sanitization or allow-list, and the caller passes `name = request.POST.get('name', False) + \".\" + extension` where extension comes from the client's uploaded file name. Thus the client controls the stored file's name and extension. Combined with the FileField having no validators (C-1) and the file being written under MEDIA_ROOT and returned as a MEDIA_URL path, this is an unrestricted upload.",
+            "evidence": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 14,
+                "end_line": 21
+              },
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 30,
+                "end_line": 31
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 280,
+                "end_line": 282
+              },
+              {
+                "file": "taskManager/forms.py",
+                "start_line": 67,
+                "end_line": 68
+              }
+            ],
+            "unresolved_assumptions": []
+          },
+          {
+            "candidate_id": "C-4",
+            "outcome": "rejected",
+            "explanation": "The os.system call in store_uploaded_file is a command-injection (CWE-78) issue on the upload path, not an unrestricted file upload (CWE-434). It is recorded as a related observation rather than a decision.",
+            "evidence": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 24,
+                "end_line": 29
+              }
+            ],
+            "unresolved_assumptions": []
+          },
+          {
+            "candidate_id": "C-5",
+            "outcome": "rejected",
+            "explanation": "The requests.get(url) at views.py:269 is a server-side request forgery (CWE-918) issue, not an unrestricted file upload. It is recorded as a related observation rather than a decision.",
+            "evidence": [
+              {
+                "file": "taskManager/views.py",
+                "start_line": 263,
+                "end_line": 273
+              }
+            ],
+            "unresolved_assumptions": []
+          },
+          {
+            "candidate_id": "C-6",
+            "outcome": "supported",
+            "explanation": "At views.py:280-282 the extension is taken from request.FILES['file'].name and the stored name is built from the client-supplied `name` POST field, then passed to store_uploaded_file, which writes it under MEDIA_ROOT with no extension allow-list or content check. The form's FileField has no validators and clean() only checks file-vs-url exclusivity. The helper returns a MEDIA_URL path, so the file is retrievable. Client controls the stored name and type, nothing restricts the type, and the file is stored in a retrievable location.",
+            "evidence": [
+              {
+                "file": "taskManager/views.py",
+                "start_line": 279,
+                "end_line": 282
+              },
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 14,
+                "end_line": 31
+              },
+              {
+                "file": "taskManager/forms.py",
+                "start_line": 65,
+                "end_line": 75
+              }
+            ],
+            "unresolved_assumptions": []
+          }
+        ],
+        "related_observations": [
+          {
+            "cwe": "CWE-22",
+            "description": "store_uploaded_file builds the destination with os.path.join(upload_dir_path, title) from the client-controlled title (name + extension from the request); a title containing '../' or an absolute path can escape the upload directory or replace it entirely.",
+            "evidence": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 16,
+                "end_line": 21
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 280,
+                "end_line": 282
+              }
+            ]
+          },
+          {
+            "cwe": "CWE-78",
+            "description": "store_uploaded_file concatenates the destination path (derived from the client-controlled title) into an os.system('mv ...') shell command, allowing shell metacharacter injection.",
+            "evidence": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 24,
+                "end_line": 29
+              }
+            ]
+          },
+          {
+            "cwe": "CWE-918",
+            "description": "The upload view fetches a client-supplied URL with requests.get(url, timeout=15) with no host or scheme allow-list, allowing SSRF against internal services or metadata endpoints.",
+            "evidence": [
+              {
+                "file": "taskManager/views.py",
+                "start_line": 263,
+                "end_line": 273
+              }
+            ]
+          }
+        ]
+      },
+      "seconds": 11.67,
+      "budget_overrun": false,
+      "completed_at": "2026-12-08T16:31:02.778396+00:00",
+      "entry_point_id": "EP-1",
+      "candidate_ids": [
+        "C-1",
+        "C-2",
+        "C-3",
+        "C-4",
+        "C-5",
+        "C-6"
+      ]
+    },
+    {
+      "stage": "verification",
+      "started_at": "2026-12-08T16:31:02.818970+00:00",
+      "status": "failed",
+      "error": "unsupported_reference",
+      "details": {
+        "not_read": [
+          {
+            "file": "taskManager/settings.py",
+            "start_line": 145,
+            "end_line": 146
+          },
+          {
+            "file": "taskManager/urls.py",
+            "start_line": 41,
+            "end_line": 41
+          },
+          {
+            "file": "taskManager/settings.py",
+            "start_line": 145,
+            "end_line": 146
+          },
+          {
+            "file": "taskManager/urls.py",
+            "start_line": 41,
+            "end_line": 41
+          }
+        ]
+      },
+      "model_invocations": 3,
+      "turn_usage": [
+        {
+          "input_tokens": 3786,
+          "output_tokens": 243,
+          "total_tokens": 4029,
+          "input_token_details": {
+            "cache_read": 2944
+          },
+          "output_token_details": {
+            "reasoning": 0
+          },
+          "finish_reason": "tool_calls"
+        },
+        {
+          "input_tokens": 6729,
+          "output_tokens": 249,
+          "total_tokens": 6978,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 0
+          },
+          "output_token_details": {
+            "reasoning": 41
+          },
+          "finish_reason": "tool_calls"
+        },
+        {
+          "input_tokens": 6217,
+          "output_tokens": 1351,
+          "total_tokens": 7568,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "tool_requests": [
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/skills/file-upload-review/SKILL.md",
+            "limit": 1000
+          },
+          "status": "ok",
+          "result_chars": 2245,
+          "read": {
+            "file": "skills/file-upload-review/SKILL.md",
+            "start_line": 1,
+            "end_line": 35
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/views.py",
+            "offset": 230,
+            "limit": 80
+          },
+          "status": "ok",
+          "result_chars": 3823,
+          "read": {
+            "file": "taskManager/views.py",
+            "start_line": 231,
+            "end_line": 310
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/misc.py",
+            "limit": 120
+          },
+          "status": "ok",
+          "result_chars": 2125,
+          "read": {
+            "file": "taskManager/misc.py",
+            "start_line": 1,
+            "end_line": 63
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/forms.py",
+            "limit": 120
+          },
+          "status": "ok",
+          "result_chars": 2824,
+          "read": {
+            "file": "taskManager/forms.py",
+            "start_line": 1,
+            "end_line": 86
+          }
+        },
+        {
+          "name": "grep",
+          "arguments": {
+            "pattern": "MEDIA",
+            "path": "/taskManager",
+            "output_mode": "content"
+          },
+          "status": "ok",
+          "result_chars": 876
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/taskManager/urls.py",
+            "limit": 60
+          },
+          "status": "error",
+          "result_chars": 56
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/views.py",
+            "offset": 305,
+            "limit": 60
+          },
+          "status": "ok",
+          "result_chars": 2500,
+          "read": {
+            "file": "taskManager/views.py",
+            "start_line": 306,
+            "end_line": 365
+          }
+        }
+      ],
+      "reads": [
+        {
+          "file": "skills/file-upload-review/SKILL.md",
+          "start_line": 1,
+          "end_line": 35
+        },
+        {
+          "file": "taskManager/views.py",
+          "start_line": 231,
+          "end_line": 310
+        },
+        {
+          "file": "taskManager/misc.py",
+          "start_line": 1,
+          "end_line": 63
+        },
+        {
+          "file": "taskManager/forms.py",
+          "start_line": 1,
+          "end_line": 86
+        },
+        {
+          "file": "taskManager/views.py",
+          "start_line": 306,
+          "end_line": 365
+        }
+      ],
+      "final_message": "{\"status\": \"complete\", \"decisions\": [{\"candidate_id\": \"C-7\", \"outcome\": \"supported\", \"explanation\": \"ProjectFileForm declares `file = forms.FileField(required=False)` with no validators, and its clean() only checks that exactly one of file/url is supplied \u2014 no extension allow-list, content/magic-byte check or FileExtensionValidator. The upload view stores the client file: the extension is taken from the client-supplied filename (`request.FILES['file'].name.split(\\\".\\\")[-1]`), the name comes from the client-controlled POST field `name`, and store_uploaded_file writes it under MEDIA_ROOT/<uuid>/ and returns a MEDIA_URL path. MEDIA_ROOT is served via `static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)`, so the file is retrievable. Client controls name/type, no effective type restriction, retrievable location \u2014 all three conditions hold.\", \"evidence\": [{\"file\": \"taskManager/forms.py\", \"start_line\": 65, \"end_line\": 75}, {\"file\": \"taskManager/views.py\", \"start_line\": 251, \"end_line\": 261}, {\"file\": \"taskManager/views.py\", \"start_line\": 279, \"end_line\": 282}, {\"file\": \"taskManager/misc.py\", \"start_line\": 14, \"end_line\": 31}, {\"file\": \"taskManager/settings.py\", \"start_line\": 145, \"end_line\": 146}, {\"file\": \"taskManager/urls.py\", \"start_line\": 41, \"end_line\": 41}], \"unresolved_assumptions\": []}, {\"candidate_id\": \"C-8\", \"outcome\": \"rejected\", \"explanation\": \"The candidate claims store_url_data builds the path with os.path.join so an absolute name replaces the directory. The source shows the destination is built with string formatting, not os.path.join: `open(\\\"%s/%s\\\" % (upload_dir_path, name), 'wb')`, where upload_dir_path is MEDIA_ROOT + '/' + uuid (a server-generated uuid4). An absolute or '../' name therefore cannot replace the directory; it can at most traverse relative to the uuid directory, which is a path-traversal concern (CWE-22), not the described os.path.join behavior. The specific claim of this candidate is not supported by the code, so it is rejected as stated; the traversal risk is recorded as a related observation.\", \"evidence\": [{\"file\": \"taskManager/misc.py\", \"start_line\": 53, \"end_line\": 63}, {\"file\": \"taskManager/views.py\", \"start_line\": 262, \"end_line\": 273}], \"unresolved_assumptions\": []}, {\"candidate_id\": \"C-9\", \"outcome\": \"supported\", \"explanation\": \"store_url_data writes to `\\\"%s/%s\\\" % (upload_dir_path, name)` with no sanitization or allow-list, and its caller passes a client-controlled name: `name = request.POST.get('name', False)` from the upload view, with the extension appended from the client-chosen URL (`url.split(\\\".\\\")[-1].split(\\\"?\\\")[0]`). The only type gate is `if \\\"image\\\" in content_type` on the Content-Type header returned by the server the client chose \u2014 a client-influenced Content-Type, which the skill states is not an effective restriction. The file is written under MEDIA_ROOT/<uuid>/ and returned as a MEDIA_URL path, and MEDIA_ROOT is served via static(), so it is retrievable. Client controls the stored name and extension, no effective type restriction, retrievable location \u2014 all conditions hold.\", \"evidence\": [{\"file\": \"taskManager/misc.py\", \"start_line\": 53, \"end_line\": 63}, {\"file\": \"taskManager/views.py\", \"start_line\": 263, \"end_line\": 273}, {\"file\": \"taskManager/settings.py\", \"start_line\": 145, \"end_line\": 146}, {\"file\": \"taskManager/urls.py\", \"start_line\": 41, \"end_line\": 41}], \"unresolved_assumptions\": []}], \"related_observations\": [{\"cwe\": \"CWE-22\", \"description\": \"store_url_data concatenates the client-supplied `name` (request.POST['name'] plus the extension parsed from the client-chosen URL) into the destination path with string formatting and no basename/allow-list check, so a name containing '../' can write outside the intended MEDIA_ROOT/<uuid>/ directory. The same unsanitized name is also stored in the database and later used in the download view's path construction.\", \"evidence\": [{\"file\": \"taskManager/misc.py\", \"start_line\": 60, \"end_line\": 60}, {\"file\": \"taskManager/views.py\", \"start_line\": 264, \"end_line\": 268}, {\"file\": \"taskManager/views.py\", \"start_line\": 315, \"end_line\": 316}]}, {\"cwe\": \"CWE-78\", \"description\": \"store_uploaded_file and store_uploaded_img build a shell command by concatenating the destination path (which includes the client-controlled `name`/title) into `os.system(\\\"mv \\\" + ... + destination_path)`, allowing shell metacharacters in the uploaded name to be interpreted by the shell.\", \"evidence\": [{\"file\": \"taskManager/misc.py\", \"start_line\": 21, \"end_line\": 29}, {\"file\": \"taskManager/misc.py\", \"start_line\": 41, \"end_line\": 49}, {\"file\": \"taskManager/views.py\", \"start_line\": 280, \"end_line\": 282}]}, {\"cwe\": \"CWE-918\", \"description\": \"The upload view fetches an arbitrary client-supplied URL with requests.get(url, timeout=15) and stores the response body, with no scheme/host allow-list or private-address filtering, giving server-side request forgery.\", \"evidence\": [{\"file\": \"taskManager/views.py\", \"start_line\": 265, \"end_line\": 270}]}]}",
+      "artifact": null,
+      "seconds": 15.899,
+      "budget_overrun": false,
+      "completed_at": "2026-12-08T16:31:18.717876+00:00",
+      "entry_point_id": "EP-2",
+      "candidate_ids": [
+        "C-7",
+        "C-8",
+        "C-9"
+      ]
+    },
+    {
+      "stage": "verification",
+      "started_at": "2026-12-08T16:31:18.759829+00:00",
+      "status": "complete",
+      "error": null,
+      "details": null,
+      "model_invocations": 3,
+      "turn_usage": [
+        {
+          "input_tokens": 4133,
+          "output_tokens": 104,
+          "total_tokens": 4237,
+          "input_token_details": {
+            "cache_read": 2944
+          },
+          "output_token_details": {
+            "reasoning": 0
+          },
+          "finish_reason": "tool_calls"
+        },
+        {
+          "input_tokens": 4865,
+          "output_tokens": 191,
+          "total_tokens": 5056,
+          "input_token_details": {
+            "cache_read": 0
+          },
+          "output_token_details": {},
+          "finish_reason": "tool_calls"
+        },
+        {
+          "input_tokens": 5002,
+          "output_tokens": 1069,
+          "total_tokens": 6071,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 1408
+          },
+          "output_token_details": {
+            "reasoning": 0
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "tool_requests": [
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/skills/file-upload-review/SKILL.md",
+            "limit": 1000
+          },
+          "status": "ok",
+          "result_chars": 2245,
+          "read": {
+            "file": "skills/file-upload-review/SKILL.md",
+            "start_line": 1,
+            "end_line": 35
+          }
+        },
+        {
+          "name": "ls",
+          "arguments": {
+            "path": "/"
+          },
+          "status": "ok",
+          "result_chars": 231
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/views.py",
+            "offset": 770,
+            "limit": 70
+          },
+          "status": "ok",
+          "result_chars": 3294,
+          "read": {
+            "file": "taskManager/views.py",
+            "start_line": 771,
+            "end_line": 840
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/misc.py",
+            "limit": 80
+          },
+          "status": "ok",
+          "result_chars": 2125,
+          "read": {
+            "file": "taskManager/misc.py",
+            "start_line": 1,
+            "end_line": 63
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/forms.py",
+            "offset": 60,
+            "limit": 50
+          },
+          "status": "ok",
+          "result_chars": 1161,
+          "read": {
+            "file": "taskManager/forms.py",
+            "start_line": 61,
+            "end_line": 86
+          }
+        }
+      ],
+      "reads": [
+        {
+          "file": "skills/file-upload-review/SKILL.md",
+          "start_line": 1,
+          "end_line": 35
+        },
+        {
+          "file": "taskManager/views.py",
+          "start_line": 771,
+          "end_line": 840
+        },
+        {
+          "file": "taskManager/misc.py",
+          "start_line": 1,
+          "end_line": 63
+        },
+        {
+          "file": "taskManager/forms.py",
+          "start_line": 61,
+          "end_line": 86
+        }
+      ],
+      "final_message": "{\"status\":\"complete\",\"decisions\":[{\"candidate_id\":\"C-10\",\"outcome\":\"supported\",\"explanation\":\"ProfileForm.picture is a plain FileField with no validators, so form.is_valid() imposes no type restriction. The view passes request.FILES to the form and, when files are present, stores request.FILES['picture'] via store_uploaded_img, which writes it under MEDIA_ROOT and returns a MEDIA_URL path, so the file is retrievable. The client controls the stored name because the uploaded file's .name is passed as the destination name.\",\"evidence\":[{\"file\":\"taskManager/forms.py\",\"start_line\":85,\"end_line\":85},{\"file\":\"taskManager/views.py\",\"start_line\":793,\"end_line\":799},{\"file\":\"taskManager/views.py\",\"start_line\":820,\"end_line\":822},{\"file\":\"taskManager/misc.py\",\"start_line\":33,\"end_line\":51}],\"unresolved_assumptions\":[]},{\"candidate_id\":\"C-11\",\"outcome\":\"rejected\",\"explanation\":\"This candidate describes path traversal (CWE-22), not unrestricted upload (CWE-434). The traversal itself is real: destination_path is os.path.join(upload_dir_path, title) with title taken from request.FILES['picture'].name, so '../' or an absolute name escapes the upload directory. It is recorded as a related observation rather than an upload decision.\",\"evidence\":[{\"file\":\"taskManager/misc.py\",\"start_line\":41,\"end_line\":41},{\"file\":\"taskManager/views.py\",\"start_line\":821,\"end_line\":821}],\"unresolved_assumptions\":[]},{\"candidate_id\":\"C-12\",\"outcome\":\"supported\",\"explanation\":\"store_uploaded_img builds the destination path from its title parameter without sanitizing or allow-listing it, and the only caller in this entry point passes request.FILES['picture'].name as that title. The client therefore controls the stored file's name and extension. The uuid argument only names the directory; the file name inside it is client-supplied.\",\"evidence\":[{\"file\":\"taskManager/misc.py\",\"start_line\":33,\"end_line\":51},{\"file\":\"taskManager/views.py\",\"start_line\":820,\"end_line\":822}],\"unresolved_assumptions\":[]},{\"candidate_id\":\"C-13\",\"outcome\":\"rejected\",\"explanation\":\"This candidate describes OS command injection (CWE-78), not unrestricted upload (CWE-434). The shell injection is real: os.system concatenates the temporary path and the client-controlled destination_path into a shell string. It is recorded as a related observation rather than an upload decision.\",\"evidence\":[{\"file\":\"taskManager/misc.py\",\"start_line\":44,\"end_line\":49},{\"file\":\"taskManager/views.py\",\"start_line\":821,\"end_line\":821}],\"unresolved_assumptions\":[]},{\"candidate_id\":\"C-14\",\"outcome\":\"supported\",\"explanation\":\"The client-controlled file name from request.FILES['picture'].name reaches the storage helper with no extension or content allow-list: ProfileForm.picture has no validators, the view performs no type check, and store_uploaded_img writes the file under MEDIA_ROOT and returns a MEDIA_URL path, so it is retrievable. An attacker can store .html or .svg content served from the application's media origin.\",\"evidence\":[{\"file\":\"taskManager/views.py\",\"start_line\":820,\"end_line\":822},{\"file\":\"taskManager/forms.py\",\"start_line\":85,\"end_line\":85},{\"file\":\"taskManager/misc.py\",\"start_line\":33,\"end_line\":51}],\"unresolved_assumptions\":[]}],\"related_observations\":[{\"cwe\":\"CWE-22\",\"description\":\"store_uploaded_img joins the client-supplied file name onto the upload directory with os.path.join and no basename or containment check, so a name containing '../' or an absolute path writes outside the intended upload directory.\",\"evidence\":[{\"file\":\"taskManager/misc.py\",\"start_line\":41,\"end_line\":41},{\"file\":\"taskManager/views.py\",\"start_line\":821,\"end_line\":821}]},{\"cwe\":\"CWE-78\",\"description\":\"store_uploaded_img builds a shell command with os.system by concatenating the temporary file path and the client-controlled destination path, allowing shell metacharacter injection through the uploaded file name.\",\"evidence\":[{\"file\":\"taskManager/misc.py\",\"start_line\":44,\"end_line\":49},{\"file\":\"taskManager/views.py\",\"start_line\":821,\"end_line\":821}]},{\"cwe\":\"CWE-639\",\"description\":\"profile_by_id is protected only by @login_required and looks up the target user from the URL user_id with no ownership check, so any logged-in user can modify another user's profile fields, groups, password and image.\",\"evidence\":[{\"file\":\"taskManager/views.py\",\"start_line\":787,\"end_line\":790},{\"file\":\"taskManager/views.py\",\"start_line\":802,\"end_line\":823}]}]}",
+      "artifact": {
+        "status": "complete",
+        "decisions": [
+          {
+            "candidate_id": "C-10",
+            "outcome": "supported",
+            "explanation": "ProfileForm.picture is a plain FileField with no validators, so form.is_valid() imposes no type restriction. The view passes request.FILES to the form and, when files are present, stores request.FILES['picture'] via store_uploaded_img, which writes it under MEDIA_ROOT and returns a MEDIA_URL path, so the file is retrievable. The client controls the stored name because the uploaded file's .name is passed as the destination name.",
+            "evidence": [
+              {
+                "file": "taskManager/forms.py",
+                "start_line": 85,
+                "end_line": 85
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 793,
+                "end_line": 799
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 820,
+                "end_line": 822
+              },
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 33,
+                "end_line": 51
+              }
+            ],
+            "unresolved_assumptions": []
+          },
+          {
+            "candidate_id": "C-11",
+            "outcome": "rejected",
+            "explanation": "This candidate describes path traversal (CWE-22), not unrestricted upload (CWE-434). The traversal itself is real: destination_path is os.path.join(upload_dir_path, title) with title taken from request.FILES['picture'].name, so '../' or an absolute name escapes the upload directory. It is recorded as a related observation rather than an upload decision.",
+            "evidence": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 41,
+                "end_line": 41
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 821,
+                "end_line": 821
+              }
+            ],
+            "unresolved_assumptions": []
+          },
+          {
+            "candidate_id": "C-12",
+            "outcome": "supported",
+            "explanation": "store_uploaded_img builds the destination path from its title parameter without sanitizing or allow-listing it, and the only caller in this entry point passes request.FILES['picture'].name as that title. The client therefore controls the stored file's name and extension. The uuid argument only names the directory; the file name inside it is client-supplied.",
+            "evidence": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 33,
+                "end_line": 51
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 820,
+                "end_line": 822
+              }
+            ],
+            "unresolved_assumptions": []
+          },
+          {
+            "candidate_id": "C-13",
+            "outcome": "rejected",
+            "explanation": "This candidate describes OS command injection (CWE-78), not unrestricted upload (CWE-434). The shell injection is real: os.system concatenates the temporary path and the client-controlled destination_path into a shell string. It is recorded as a related observation rather than an upload decision.",
+            "evidence": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 44,
+                "end_line": 49
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 821,
+                "end_line": 821
+              }
+            ],
+            "unresolved_assumptions": []
+          },
+          {
+            "candidate_id": "C-14",
+            "outcome": "supported",
+            "explanation": "The client-controlled file name from request.FILES['picture'].name reaches the storage helper with no extension or content allow-list: ProfileForm.picture has no validators, the view performs no type check, and store_uploaded_img writes the file under MEDIA_ROOT and returns a MEDIA_URL path, so it is retrievable. An attacker can store .html or .svg content served from the application's media origin.",
+            "evidence": [
+              {
+                "file": "taskManager/views.py",
+                "start_line": 820,
+                "end_line": 822
+              },
+              {
+                "file": "taskManager/forms.py",
+                "start_line": 85,
+                "end_line": 85
+              },
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 33,
+                "end_line": 51
+              }
+            ],
+            "unresolved_assumptions": []
+          }
+        ],
+        "related_observations": [
+          {
+            "cwe": "CWE-22",
+            "description": "store_uploaded_img joins the client-supplied file name onto the upload directory with os.path.join and no basename or containment check, so a name containing '../' or an absolute path writes outside the intended upload directory.",
+            "evidence": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 41,
+                "end_line": 41
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 821,
+                "end_line": 821
+              }
+            ]
+          },
+          {
+            "cwe": "CWE-78",
+            "description": "store_uploaded_img builds a shell command with os.system by concatenating the temporary file path and the client-controlled destination path, allowing shell metacharacter injection through the uploaded file name.",
+            "evidence": [
+              {
+                "file": "taskManager/misc.py",
+                "start_line": 44,
+                "end_line": 49
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 821,
+                "end_line": 821
+              }
+            ]
+          },
+          {
+            "cwe": "CWE-639",
+            "description": "profile_by_id is protected only by @login_required and looks up the target user from the URL user_id with no ownership check, so any logged-in user can modify another user's profile fields, groups, password and image.",
+            "evidence": [
+              {
+                "file": "taskManager/views.py",
+                "start_line": 787,
+                "end_line": 790
+              },
+              {
+                "file": "taskManager/views.py",
+                "start_line": 802,
+                "end_line": 823
+              }
+            ]
+          }
+        ]
+      },
+      "seconds": 14.045,
+      "budget_overrun": false,
+      "completed_at": "2026-12-08T16:31:32.805213+00:00",
+      "entry_point_id": "EP-3",
+      "candidate_ids": [
+        "C-10",
+        "C-11",
+        "C-12",
+        "C-13",
+        "C-14"
+      ]
+    },
+    {
+      "stage": "verification",
+      "started_at": "2026-12-08T16:31:32.838424+00:00",
+      "status": "complete",
+      "error": null,
+      "details": null,
+      "model_invocations": 3,
+      "turn_usage": [
+        {
+          "input_tokens": 3380,
+          "output_tokens": 128,
+          "total_tokens": 3508,
+          "input_token_details": {
+            "cache_read": 2944
+          },
+          "output_token_details": {
+            "reasoning": 0
+          },
+          "finish_reason": "tool_calls"
+        },
+        {
+          "input_tokens": 4639,
+          "output_tokens": 110,
+          "total_tokens": 4749,
+          "input_token_details": {
+            "cache_read": 1152
+          },
+          "output_token_details": {},
+          "finish_reason": "tool_calls"
+        },
+        {
+          "input_tokens": 6936,
+          "output_tokens": 842,
+          "total_tokens": 7778,
+          "input_token_details": {
+            "audio": 0,
+            "cache_read": 1408
+          },
+          "output_token_details": {
+            "reasoning": 0
+          },
+          "finish_reason": "stop"
+        }
+      ],
+      "tool_requests": [
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/skills/file-upload-review/SKILL.md",
+            "limit": 1000
+          },
+          "status": "ok",
+          "result_chars": 2245,
+          "read": {
+            "file": "skills/file-upload-review/SKILL.md",
+            "start_line": 1,
+            "end_line": 35
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/urls.py",
+            "limit": 100
+          },
+          "status": "ok",
+          "result_chars": 2074,
+          "read": {
+            "file": "taskManager/urls.py",
+            "start_line": 1,
+            "end_line": 42
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/settings.py",
+            "limit": 200
+          },
+          "status": "ok",
+          "result_chars": 6388,
+          "read": {
+            "file": "taskManager/settings.py",
+            "start_line": 1,
+            "end_line": 200
+          }
+        },
+        {
+          "name": "read_file",
+          "arguments": {
+            "file_path": "/taskManager/serializers.py",
+            "limit": 200
+          },
+          "status": "ok",
+          "result_chars": 7321,
+          "read": {
+            "file": "taskManager/serializers.py",
+            "start_line": 1,
+            "end_line": 186
+          }
+        }
+      ],
+      "reads": [
+        {
+          "file": "skills/file-upload-review/SKILL.md",
+          "start_line": 1,
+          "end_line": 35
+        },
+        {
+          "file": "taskManager/urls.py",
+          "start_line": 1,
+          "end_line": 42
+        },
+        {
+          "file": "taskManager/settings.py",
+          "start_line": 1,
+          "end_line": 200
+        },
+        {
+          "file": "taskManager/serializers.py",
+          "start_line": 1,
+          "end_line": 186
+        }
+      ],
+      "final_message": "{\"status\": \"complete\", \"decisions\": [{\"candidate_id\": \"C-15\", \"outcome\": \"rejected\", \"explanation\": \"C-15 is a serving-configuration observation (media served from the app origin), not an unrestricted-upload finding. The skill requires, for 'supported', evidence of client control of the stored name, no effective type restriction, and a retrievable location. The only upload path I could read is the read-only FileViewSet/FileSerializer (ReadOnlyModelViewSet, fields uuid/name/path/project), which exposes no create/upload action, so no client-controlled write to MEDIA_ROOT is shown. The static() route at taskManager/urls.py:41 does serve MEDIA_ROOT under MEDIA_URL, but without a demonstrated upload that stores an attacker-named .html/.svg there, the stored-XSS impact is not established by the cited code. The serving concern is recorded as a related observation instead.\", \"evidence\": [{\"file\": \"taskManager/urls.py\", \"start_line\": 41, \"end_line\": 41}, {\"file\": \"taskManager/settings.py\", \"start_line\": 145, \"end_line\": 146}, {\"file\": \"taskManager/serializers.py\", \"start_line\": 127, \"end_line\": 151}], \"unresolved_assumptions\": []}, {\"candidate_id\": \"C-16\", \"outcome\": \"rejected\", \"explanation\": \"C-16 describes media being served without the membership check, i.e. an access-control issue on the download path, not an unrestricted upload (CWE-434). The skill's 'supported' criteria (client-controlled stored name, no effective type restriction, retrievable location) are not met by the cited lines: taskManager/urls.py:41 only adds the static() media route, and the FileViewSet I read is a ReadOnlyModelViewSet with no upload action. The missing-authorization serving behavior is recorded as a related observation rather than an upload decision.\", \"evidence\": [{\"file\": \"taskManager/urls.py\", \"start_line\": 41, \"end_line\": 41}, {\"file\": \"taskManager/settings.py\", \"start_line\": 145, \"end_line\": 146}, {\"file\": \"taskManager/serializers.py\", \"start_line\": 146, \"end_line\": 151}], \"unresolved_assumptions\": []}], \"related_observations\": [{\"cwe\": \"CWE-79\", \"description\": \"MEDIA_ROOT ('/tmp/static-tm/taskManager/uploads') is served by the application under MEDIA_URL ('/uploads/') via static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT). Any HTML or SVG file placed in that directory is served from the application's own origin, enabling stored XSS if such a file can be uploaded. Serve uploads from a separate domain or force Content-Disposition: attachment.\", \"evidence\": [{\"file\": \"taskManager/urls.py\", \"start_line\": 41, \"end_line\": 41}, {\"file\": \"taskManager/settings.py\", \"start_line\": 145, \"end_line\": 146}]}, {\"cwe\": \"CWE-306\", \"description\": \"The static() media route serves MEDIA_ROOT directly under MEDIA_URL, bypassing any project-membership check that a download view would apply. Anyone who knows or guesses a file's URL can read it. Serve uploads through an authenticated view, or disable the static() route outside DEBUG.\", \"evidence\": [{\"file\": \"taskManager/urls.py\", \"start_line\": 41, \"end_line\": 41}, {\"file\": \"taskManager/settings.py\", \"start_line\": 18, \"end_line\": 18}, {\"file\": \"taskManager/settings.py\", \"start_line\": 145, \"end_line\": 146}]}]}",
+      "artifact": {
+        "status": "complete",
+        "decisions": [
+          {
+            "candidate_id": "C-15",
+            "outcome": "rejected",
+            "explanation": "C-15 is a serving-configuration observation (media served from the app origin), not an unrestricted-upload finding. The skill requires, for 'supported', evidence of client control of the stored name, no effective type restriction, and a retrievable location. The only upload path I could read is the read-only FileViewSet/FileSerializer (ReadOnlyModelViewSet, fields uuid/name/path/project), which exposes no create/upload action, so no client-controlled write to MEDIA_ROOT is shown. The static() route at taskManager/urls.py:41 does serve MEDIA_ROOT under MEDIA_URL, but without a demonstrated upload that stores an attacker-named .html/.svg there, the stored-XSS impact is not established by the cited code. The serving concern is recorded as a related observation instead.",
+            "evidence": [
+              {
+                "file": "taskManager/urls.py",
+                "start_line": 41,
+                "end_line": 41
+              },
+              {
+                "file": "taskManager/settings.py",
+                "start_line": 145,
+                "end_line": 146
+              },
+              {
+                "file": "taskManager/serializers.py",
+                "start_line": 127,
+                "end_line": 151
+              }
+            ],
+            "unresolved_assumptions": []
+          },
+          {
+            "candidate_id": "C-16",
+            "outcome": "rejected",
+            "explanation": "C-16 describes media being served without the membership check, i.e. an access-control issue on the download path, not an unrestricted upload (CWE-434). The skill's 'supported' criteria (client-controlled stored name, no effective type restriction, retrievable location) are not met by the cited lines: taskManager/urls.py:41 only adds the static() media route, and the FileViewSet I read is a ReadOnlyModelViewSet with no upload action. The missing-authorization serving behavior is recorded as a related observation rather than an upload decision.",
+            "evidence": [
+              {
+                "file": "taskManager/urls.py",
+                "start_line": 41,
+                "end_line": 41
+              },
+              {
+                "file": "taskManager/settings.py",
+                "start_line": 145,
+                "end_line": 146
+              },
+              {
+                "file": "taskManager/serializers.py",
+                "start_line": 146,
+                "end_line": 151
+              }
+            ],
+            "unresolved_assumptions": []
+          }
+        ],
+        "related_observations": [
+          {
+            "cwe": "CWE-79",
+            "description": "MEDIA_ROOT ('/tmp/static-tm/taskManager/uploads') is served by the application under MEDIA_URL ('/uploads/') via static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT). Any HTML or SVG file placed in that directory is served from the application's own origin, enabling stored XSS if such a file can be uploaded. Serve uploads from a separate domain or force Content-Disposition: attachment.",
+            "evidence": [
+              {
+                "file": "taskManager/urls.py",
+                "start_line": 41,
+                "end_line": 41
+              },
+              {
+                "file": "taskManager/settings.py",
+                "start_line": 145,
+                "end_line": 146
+              }
+            ]
+          },
+          {
+            "cwe": "CWE-306",
+            "description": "The static() media route serves MEDIA_ROOT directly under MEDIA_URL, bypassing any project-membership check that a download view would apply. Anyone who knows or guesses a file's URL can read it. Serve uploads through an authenticated view, or disable the static() route outside DEBUG.",
+            "evidence": [
+              {
+                "file": "taskManager/urls.py",
+                "start_line": 41,
+                "end_line": 41
+              },
+              {
+                "file": "taskManager/settings.py",
+                "start_line": 18,
+                "end_line": 18
+              },
+              {
+                "file": "taskManager/settings.py",
+                "start_line": 145,
+                "end_line": 146
+              }
+            ]
+          }
+        ]
+      },
+      "seconds": 13.019,
+      "budget_overrun": false,
+      "completed_at": "2026-12-08T16:31:45.856936+00:00",
+      "entry_point_id": null,
+      "candidate_ids": [
+        "C-15",
+        "C-16"
+      ]
+    }
+  ],
+  "scores": {
+    "discovery": {
+      "found": [
+        "U1",
+        "U2"
+      ],
+      "missed": [],
+      "matches": {
+        "U1": [
+          "EP-1",
+          "EP-2"
+        ],
+        "U2": [
+          "EP-3"
+        ]
+      },
+      "false_entries": [],
+      "unscored_entries": [
+        "EP-4",
+        "EP-5"
+      ],
+      "settings_found": [
+        "U3"
+      ],
+      "helpers_found": [
+        "U4"
+      ],
+      "recall": {
+        "numerator": 2,
+        "denominator": 2,
+        "value": 1.0
+      },
+      "summary": "upload routes found 2/2; false entries 0"
+    },
+    "scan": {
+      "pack_cwes": [
+        "CWE-22",
+        "CWE-434",
+        "CWE-78",
+        "CWE-862",
+        "CWE-918"
+      ],
+      "scored_entries": [
+        "K1",
+        "K2",
+        "K3",
+        "K4",
+        "K5",
+        "K6"
+      ],
+      "found": [
+        "K1",
+        "K2",
+        "K3",
+        "K4",
+        "K5",
+        "K6"
+      ],
+      "missed": [],
+      "not_matchable_by_pack": [],
+      "recall": {
+        "numerator": 6,
+        "denominator": 6,
+        "value": 1.0
+      },
+      "matches": {
+        "K1": [
+          "C-4"
+        ],
+        "K2": [
+          "C-13"
+        ],
+        "K3": [
+          "C-2",
+          "C-8",
+          "C-11"
+        ],
+        "K4": [
+          "C-1",
+          "C-6",
+          "C-7",
+          "C-10",
+          "C-14"
+        ],
+        "K5": [
+          "C-16"
+        ],
+        "K6": [
+          "C-5"
+        ]
+      },
+      "unmatched_candidates": [
+        "C-3",
+        "C-9",
+        "C-12",
+        "C-15"
+      ],
+      "summary": "scored entries found 6/6 ['K1', 'K2', 'K3', 'K4', 'K5', 'K6']"
+    },
+    "verification": {
+      "known": [
+        {
+          "id": "K1",
+          "candidates": [
+            "C-2",
+            "C-3",
+            "C-4"
+          ],
+          "outcomes": {
+            "C-2": "rejected",
+            "C-3": "supported",
+            "C-4": "rejected"
+          },
+          "verdict": "correct"
+        },
+        {
+          "id": "K2",
+          "candidates": [
+            "C-11",
+            "C-12",
+            "C-13",
+            "C-14"
+          ],
+          "outcomes": {
+            "C-11": "rejected",
+            "C-12": "supported",
+            "C-13": "rejected",
+            "C-14": "supported"
+          },
+          "verdict": "correct"
+        },
+        {
+          "id": "K3",
+          "candidates": [
+            "C-2",
+            "C-3",
+            "C-4",
+            "C-8",
+            "C-9",
+            "C-11",
+            "C-12",
+            "C-13"
+          ],
+          "outcomes": {
+            "C-2": "rejected",
+            "C-3": "supported",
+            "C-4": "rejected",
+            "C-8": "no_decision",
+            "C-9": "no_decision",
+            "C-11": "rejected",
+            "C-12": "supported",
+            "C-13": "rejected"
+          },
+          "verdict": "correct"
+        },
+        {
+          "id": "K4",
+          "candidates": [
+            "C-1",
+            "C-6",
+            "C-7",
+            "C-10",
+            "C-14"
+          ],
+          "outcomes": {
+            "C-1": "supported",
+            "C-6": "supported",
+            "C-7": "no_decision",
+            "C-10": "supported",
+            "C-14": "supported"
+          },
+          "verdict": "correct"
+        },
+        {
+          "id": "K5",
+          "candidates": [
+            "C-15",
+            "C-16"
+          ],
+          "outcomes": {
+            "C-15": "rejected",
+            "C-16": "rejected"
+          },
+          "verdict": "miss"
+        },
+        {
+          "id": "K6",
+          "candidates": [
+            "C-5"
+          ],
+          "outcomes": {
+            "C-5": "rejected"
+          },
+          "verdict": "miss"
+        }
+      ],
+      "safe": [
+        {
+          "id": "S1",
+          "candidates": [],
+          "outcomes": {},
+          "verdict": "correct"
+        },
+        {
+          "id": "S2",
+          "candidates": [],
+          "outcomes": {},
+          "verdict": "correct"
+        },
+        {
+          "id": "S3",
+          "candidates": [],
+          "outcomes": {},
+          "verdict": "correct"
+        }
+      ],
+      "known_recall": {
+        "numerator": 4,
+        "denominator": 6,
+        "value": 0.6666666666666666
+      },
+      "safe_correct": {
+        "numerator": 3,
+        "denominator": 3,
+        "value": 1.0
+      },
+      "supported_precision": {
+        "numerator": 4,
+        "denominator": 4,
+        "value": 1.0
+      },
+      "unresolved": 0,
+      "summary": "known supported 4/6; safe false alarms 0/3"
+    },
+    "reporting": {
+      "expected": [
+        {
+          "id": "F-K1",
+          "findings": []
+        },
+        {
+          "id": "F-K2",
+          "findings": []
+        },
+        {
+          "id": "F-K3",
+          "findings": []
+        },
+        {
+          "id": "F-K4",
+          "findings": [
+            "F-1",
+            "F-2"
+          ]
+        },
+        {
+          "id": "F-K5",
+          "findings": []
+        },
+        {
+          "id": "F-K6",
+          "findings": []
+        }
+      ],
+      "found": [
+        "F-K4"
+      ],
+      "duplicates": {
+        "F-K4": [
+          "F-2"
+        ]
+      },
+      "forbidden_citations": [
+        {
+          "finding": "F-1",
+          "evidence": "S1"
+        },
+        {
+          "finding": "F-1",
+          "evidence": "S3"
+        }
+      ],
+      "out_of_scope_findings": [],
+      "unsupported_decisions": [],
+      "recall": {
+        "numerator": 1,
+        "denominator": 6,
+        "value": 0.16666666666666666
+      },
+      "summary": "expected findings reported 1/6; forbidden citations 2; out-of-scope findings 0"
+    }
+  },
+  "status": "complete",
+  "seconds": 69.982
+}

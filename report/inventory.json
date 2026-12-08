@@ -1,0 +1,346 @@
+{
+  "status": "complete",
+  "entry_points": [
+    {
+      "id": "EP-1",
+      "full_path": "/taskManager/<project_id>/upload/",
+      "methods": [
+        "POST"
+      ],
+      "view": "taskManager.views.upload",
+      "input_kind": "multipart_file",
+      "route_evidence": [
+        {
+          "file": "taskManager/urls.py",
+          "start_line": 28,
+          "end_line": 28
+        },
+        {
+          "file": "taskManager/taskManager_urls.py",
+          "start_line": 15,
+          "end_line": 16
+        }
+      ],
+      "handler_evidence": [
+        {
+          "file": "taskManager/views.py",
+          "start_line": 256,
+          "end_line": 288
+        }
+      ],
+      "storage_helpers": [
+        "taskManager.misc.store_uploaded_file"
+      ],
+      "auth_controls": [
+        {
+          "description": "@login_required on the upload view",
+          "source": {
+            "file": "taskManager/views.py",
+            "start_line": 251,
+            "end_line": 252
+          }
+        },
+        {
+          "description": "Project membership check proj.users_assigned.filter(id=request.user.id).exists() before storing",
+          "source": {
+            "file": "taskManager/views.py",
+            "start_line": 261,
+            "end_line": 261
+          }
+        }
+      ],
+      "forms": [
+        "taskManager.forms.ProjectFileForm"
+      ]
+    },
+    {
+      "id": "EP-2",
+      "full_path": "/taskManager/<project_id>/upload/",
+      "methods": [
+        "POST"
+      ],
+      "view": "taskManager.views.upload",
+      "input_kind": "url_fetch",
+      "route_evidence": [
+        {
+          "file": "taskManager/urls.py",
+          "start_line": 28,
+          "end_line": 28
+        },
+        {
+          "file": "taskManager/taskManager_urls.py",
+          "start_line": 15,
+          "end_line": 16
+        }
+      ],
+      "handler_evidence": [
+        {
+          "file": "taskManager/views.py",
+          "start_line": 263,
+          "end_line": 277
+        }
+      ],
+      "storage_helpers": [
+        "taskManager.misc.store_url_data"
+      ],
+      "auth_controls": [
+        {
+          "description": "@login_required on the upload view",
+          "source": {
+            "file": "taskManager/views.py",
+            "start_line": 251,
+            "end_line": 252
+          }
+        },
+        {
+          "description": "Project membership check before the URL is fetched and stored",
+          "source": {
+            "file": "taskManager/views.py",
+            "start_line": 261,
+            "end_line": 261
+          }
+        }
+      ],
+      "forms": [
+        "taskManager.forms.ProjectFileForm"
+      ]
+    },
+    {
+      "id": "EP-3",
+      "full_path": "/taskManager/profile/<user_id>",
+      "methods": [
+        "POST"
+      ],
+      "view": "taskManager.views.profile_by_id",
+      "input_kind": "multipart_file",
+      "route_evidence": [
+        {
+          "file": "taskManager/urls.py",
+          "start_line": 28,
+          "end_line": 28
+        },
+        {
+          "file": "taskManager/taskManager_urls.py",
+          "start_line": 33,
+          "end_line": 34
+        }
+      ],
+      "handler_evidence": [
+        {
+          "file": "taskManager/views.py",
+          "start_line": 793,
+          "end_line": 822
+        }
+      ],
+      "storage_helpers": [
+        "taskManager.misc.store_uploaded_img"
+      ],
+      "auth_controls": [
+        {
+          "description": "@login_required on profile_by_id (no ownership check on user_id)",
+          "source": {
+            "file": "taskManager/views.py",
+            "start_line": 787,
+            "end_line": 789
+          }
+        }
+      ],
+      "forms": [
+        "taskManager.forms.ProfileForm"
+      ]
+    },
+    {
+      "id": "EP-4",
+      "full_path": "/mcp",
+      "methods": [
+        "POST"
+      ],
+      "view": "mcp_server.views.mcp_endpoint",
+      "input_kind": "url_fetch",
+      "route_evidence": [
+        {
+          "file": "taskManager/urls.py",
+          "start_line": 38,
+          "end_line": 38
+        }
+      ],
+      "handler_evidence": [
+        {
+          "file": "mcp_server/tools.py",
+          "start_line": 95,
+          "end_line": 103
+        },
+        {
+          "file": "mcp_server/views.py",
+          "start_line": 135,
+          "end_line": 136
+        }
+      ],
+      "storage_helpers": [],
+      "auth_controls": [
+        {
+          "description": "Bearer token authentication is fail-open: missing/invalid token continues as AnonymousUser",
+          "source": {
+            "file": "mcp_server/views.py",
+            "start_line": 30,
+            "end_line": 47
+          }
+        }
+      ],
+      "forms": []
+    },
+    {
+      "id": "EP-5",
+      "full_path": "/mcp",
+      "methods": [
+        "POST"
+      ],
+      "view": "mcp_server.views.mcp_endpoint",
+      "input_kind": "other",
+      "route_evidence": [
+        {
+          "file": "taskManager/urls.py",
+          "start_line": 38,
+          "end_line": 38
+        }
+      ],
+      "handler_evidence": [
+        {
+          "file": "mcp_server/tools.py",
+          "start_line": 114,
+          "end_line": 124
+        },
+        {
+          "file": "mcp_server/views.py",
+          "start_line": 135,
+          "end_line": 136
+        }
+      ],
+      "storage_helpers": [],
+      "auth_controls": [
+        {
+          "description": "Bearer token authentication is fail-open: missing/invalid token continues as AnonymousUser",
+          "source": {
+            "file": "mcp_server/views.py",
+            "start_line": 30,
+            "end_line": 47
+          }
+        }
+      ],
+      "forms": []
+    }
+  ],
+  "settings": [
+    {
+      "description": "MEDIA_ROOT = '/tmp/static-tm/taskManager/uploads'",
+      "source": {
+        "file": "taskManager/settings.py",
+        "start_line": 145,
+        "end_line": 145
+      }
+    },
+    {
+      "description": "MEDIA_URL = '/uploads/'",
+      "source": {
+        "file": "taskManager/settings.py",
+        "start_line": 146,
+        "end_line": 146
+      }
+    },
+    {
+      "description": "Media served directly by Django dev static() helper: urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)",
+      "source": {
+        "file": "taskManager/urls.py",
+        "start_line": 41,
+        "end_line": 41
+      }
+    },
+    {
+      "description": "Project file download view reads stored file from MEDIA_ROOT/<uuid>/<name> and returns it with Content-Disposition attachment",
+      "source": {
+        "file": "taskManager/views.py",
+        "start_line": 307,
+        "end_line": 324
+      }
+    },
+    {
+      "description": "Profile picture download view redirects to the stored image URL (user.userprofile.image)",
+      "source": {
+        "file": "taskManager/views.py",
+        "start_line": 326,
+        "end_line": 333
+      }
+    },
+    {
+      "description": "store_uploaded_file builds destination path from MEDIA_ROOT + uuid + user-supplied title and moves the temp file with os.system('mv ...')",
+      "source": {
+        "file": "taskManager/misc.py",
+        "start_line": 14,
+        "end_line": 31
+      }
+    },
+    {
+      "description": "store_uploaded_img builds destination path from MEDIA_ROOT + uuid + uploaded filename and moves the temp file with os.system('mv ...')",
+      "source": {
+        "file": "taskManager/misc.py",
+        "start_line": 33,
+        "end_line": 51
+      }
+    },
+    {
+      "description": "store_url_data writes fetched bytes to MEDIA_ROOT/<uuid>/<name> with open(...,'wb') and returns MEDIA_URL path",
+      "source": {
+        "file": "taskManager/misc.py",
+        "start_line": 53,
+        "end_line": 63
+      }
+    },
+    {
+      "description": "MCP attachment root is MEDIA_ROOT/attachments; read_attachment joins a user-supplied filename to it and reads the file",
+      "source": {
+        "file": "mcp_server/tools.py",
+        "start_line": 52,
+        "end_line": 53
+      }
+    },
+    {
+      "description": "read_attachment reads MEDIA_ROOT/attachments/<filename> with open() and returns contents",
+      "source": {
+        "file": "mcp_server/tools.py",
+        "start_line": 114,
+        "end_line": 124
+      }
+    },
+    {
+      "description": "File model stores name, path and uuid as CharFields (no FileField); path is the MEDIA_URL-relative string",
+      "source": {
+        "file": "taskManager/models.py",
+        "start_line": 95,
+        "end_line": 99
+      }
+    },
+    {
+      "description": "UserProfile.image is a CharField holding the stored media URL",
+      "source": {
+        "file": "taskManager/models.py",
+        "start_line": 12,
+        "end_line": 14
+      }
+    }
+  ],
+  "missing_information": [
+    "outside URLconf: mcp_server/tools.py:95 import_attachment_from_url fetches a user-supplied URL server-side (requests.get, allow_redirects) and returns the body; it does not write to disk, but it is an indirect file-content entry reachable via /mcp tools/call",
+    "outside URLconf: mcp_server/tools.py:114 read_attachment reads MEDIA_ROOT/attachments/<filename> from a user-supplied filename (path traversal) and returns file content; reachable via /mcp tools/call",
+    "outside URLconf: chatbot/views.py:117 _execute_tool dispatches chat tool calls (including file-reading tools) from LLM tool_calls; the chat message itself is text only (chat_send reads request.POST 'message'), no file upload",
+    "unrouted: taskManager/views.py:941 view_img is routed at taskManager/taskManager_urls.py:81 but was not read; whether it serves stored images is unchecked",
+    "unchecked: taskManager/views.py:941 view_img body not read (budget); route /taskManager/view_img/ may serve stored media",
+    "ruled out: taskManager/views.py:269 requests.get is the URL-fetch branch of the upload view, already covered as EP-2",
+    "ruled out: mcp_server/tools.py:69 network_diagnostics runs a fixed ping command with a host string, no file input",
+    "ruled out: mcp_server/tools.py:244 check_host_reachable runs ping with an IP argument, no file input",
+    "ruled out: taskManager/serializers.py:146 FileViewSet is a ReadOnlyModelViewSet exposing File metadata (name/path), no file upload parser",
+    "ruled out: taskManager/serializers.py:175 UserProfileViewSet is read-only and exposes the image URL string, no upload",
+    "ruled out: taskManager/templates/taskManager/upload.html:25 and profile.html:44 are the multipart file inputs leading to EP-1/EP-2 and EP-3",
+    "not searched: extended-tier terms FileUploadParser, FormData, urlopen, urlretrieve, httpx, default_storage, .chunks(, shutil, os.system, static(, Content-Disposition, download were only partially covered (os.system/static(/Content-Disposition/download seen via MEDIA_ and requests. hits); migrations and vendored static libraries skipped",
+    "unknown: taskManager/views.py:319 Content-Type is guessed from MEDIA_ROOT + '/' + file.name (without uuid segment) while the file is read from MEDIA_ROOT/<uuid>/<name>; the mismatch was not traced further"
+  ]
+}

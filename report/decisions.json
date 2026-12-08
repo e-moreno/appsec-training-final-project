@@ -1,0 +1,420 @@
+[
+  {
+    "status": "complete",
+    "decisions": [
+      {
+        "candidate_id": "C-1",
+        "outcome": "supported",
+        "explanation": "ProjectFileForm declares `file = forms.FileField(required=False)` with no validators, and its clean() only enforces that exactly one of file/url is supplied \u2014 no extension allow-list, content check or FileExtensionValidator. The view then takes the client-supplied file name's extension and the client-supplied `name` POST field to build the stored name, and writes it under MEDIA_ROOT via store_uploaded_file, returning a MEDIA_URL path. So the client controls the stored name/type, nothing restricts the type, and the file is stored in a retrievable media location.",
+        "evidence": [
+          {
+            "file": "taskManager/forms.py",
+            "start_line": 65,
+            "end_line": 75
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 259,
+            "end_line": 261
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 279,
+            "end_line": 282
+          },
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 14,
+            "end_line": 31
+          }
+        ],
+        "unresolved_assumptions": []
+      },
+      {
+        "candidate_id": "C-2",
+        "outcome": "rejected",
+        "explanation": "This candidate is a path-traversal (CWE-22) claim about the storage helper, not an unrestricted-upload (CWE-434) finding. The helper does build the destination with os.path.join(upload_dir_path, title) from the client-controlled title, but that is a name-safety issue recorded as a related observation, not a decision on unrestricted upload. It is rejected as an upload decision.",
+        "evidence": [
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 16,
+            "end_line": 21
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 280,
+            "end_line": 282
+          }
+        ],
+        "unresolved_assumptions": []
+      },
+      {
+        "candidate_id": "C-3",
+        "outcome": "supported",
+        "explanation": "store_uploaded_file builds the destination path from its `title` parameter with no sanitization or allow-list, and the caller passes `name = request.POST.get('name', False) + \".\" + extension` where extension comes from the client's uploaded file name. Thus the client controls the stored file's name and extension. Combined with the FileField having no validators (C-1) and the file being written under MEDIA_ROOT and returned as a MEDIA_URL path, this is an unrestricted upload.",
+        "evidence": [
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 14,
+            "end_line": 21
+          },
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 30,
+            "end_line": 31
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 280,
+            "end_line": 282
+          },
+          {
+            "file": "taskManager/forms.py",
+            "start_line": 67,
+            "end_line": 68
+          }
+        ],
+        "unresolved_assumptions": []
+      },
+      {
+        "candidate_id": "C-4",
+        "outcome": "rejected",
+        "explanation": "The os.system call in store_uploaded_file is a command-injection (CWE-78) issue on the upload path, not an unrestricted file upload (CWE-434). It is recorded as a related observation rather than a decision.",
+        "evidence": [
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 24,
+            "end_line": 29
+          }
+        ],
+        "unresolved_assumptions": []
+      },
+      {
+        "candidate_id": "C-5",
+        "outcome": "rejected",
+        "explanation": "The requests.get(url) at views.py:269 is a server-side request forgery (CWE-918) issue, not an unrestricted file upload. It is recorded as a related observation rather than a decision.",
+        "evidence": [
+          {
+            "file": "taskManager/views.py",
+            "start_line": 263,
+            "end_line": 273
+          }
+        ],
+        "unresolved_assumptions": []
+      },
+      {
+        "candidate_id": "C-6",
+        "outcome": "supported",
+        "explanation": "At views.py:280-282 the extension is taken from request.FILES['file'].name and the stored name is built from the client-supplied `name` POST field, then passed to store_uploaded_file, which writes it under MEDIA_ROOT with no extension allow-list or content check. The form's FileField has no validators and clean() only checks file-vs-url exclusivity. The helper returns a MEDIA_URL path, so the file is retrievable. Client controls the stored name and type, nothing restricts the type, and the file is stored in a retrievable location.",
+        "evidence": [
+          {
+            "file": "taskManager/views.py",
+            "start_line": 279,
+            "end_line": 282
+          },
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 14,
+            "end_line": 31
+          },
+          {
+            "file": "taskManager/forms.py",
+            "start_line": 65,
+            "end_line": 75
+          }
+        ],
+        "unresolved_assumptions": []
+      }
+    ],
+    "related_observations": [
+      {
+        "cwe": "CWE-22",
+        "description": "store_uploaded_file builds the destination with os.path.join(upload_dir_path, title) from the client-controlled title (name + extension from the request); a title containing '../' or an absolute path can escape the upload directory or replace it entirely.",
+        "evidence": [
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 16,
+            "end_line": 21
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 280,
+            "end_line": 282
+          }
+        ]
+      },
+      {
+        "cwe": "CWE-78",
+        "description": "store_uploaded_file concatenates the destination path (derived from the client-controlled title) into an os.system('mv ...') shell command, allowing shell metacharacter injection.",
+        "evidence": [
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 24,
+            "end_line": 29
+          }
+        ]
+      },
+      {
+        "cwe": "CWE-918",
+        "description": "The upload view fetches a client-supplied URL with requests.get(url, timeout=15) with no host or scheme allow-list, allowing SSRF against internal services or metadata endpoints.",
+        "evidence": [
+          {
+            "file": "taskManager/views.py",
+            "start_line": 263,
+            "end_line": 273
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "status": "complete",
+    "decisions": [
+      {
+        "candidate_id": "C-10",
+        "outcome": "supported",
+        "explanation": "ProfileForm.picture is a plain FileField with no validators, so form.is_valid() imposes no type restriction. The view passes request.FILES to the form and, when files are present, stores request.FILES['picture'] via store_uploaded_img, which writes it under MEDIA_ROOT and returns a MEDIA_URL path, so the file is retrievable. The client controls the stored name because the uploaded file's .name is passed as the destination name.",
+        "evidence": [
+          {
+            "file": "taskManager/forms.py",
+            "start_line": 85,
+            "end_line": 85
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 793,
+            "end_line": 799
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 820,
+            "end_line": 822
+          },
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 33,
+            "end_line": 51
+          }
+        ],
+        "unresolved_assumptions": []
+      },
+      {
+        "candidate_id": "C-11",
+        "outcome": "rejected",
+        "explanation": "This candidate describes path traversal (CWE-22), not unrestricted upload (CWE-434). The traversal itself is real: destination_path is os.path.join(upload_dir_path, title) with title taken from request.FILES['picture'].name, so '../' or an absolute name escapes the upload directory. It is recorded as a related observation rather than an upload decision.",
+        "evidence": [
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 41,
+            "end_line": 41
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 821,
+            "end_line": 821
+          }
+        ],
+        "unresolved_assumptions": []
+      },
+      {
+        "candidate_id": "C-12",
+        "outcome": "supported",
+        "explanation": "store_uploaded_img builds the destination path from its title parameter without sanitizing or allow-listing it, and the only caller in this entry point passes request.FILES['picture'].name as that title. The client therefore controls the stored file's name and extension. The uuid argument only names the directory; the file name inside it is client-supplied.",
+        "evidence": [
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 33,
+            "end_line": 51
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 820,
+            "end_line": 822
+          }
+        ],
+        "unresolved_assumptions": []
+      },
+      {
+        "candidate_id": "C-13",
+        "outcome": "rejected",
+        "explanation": "This candidate describes OS command injection (CWE-78), not unrestricted upload (CWE-434). The shell injection is real: os.system concatenates the temporary path and the client-controlled destination_path into a shell string. It is recorded as a related observation rather than an upload decision.",
+        "evidence": [
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 44,
+            "end_line": 49
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 821,
+            "end_line": 821
+          }
+        ],
+        "unresolved_assumptions": []
+      },
+      {
+        "candidate_id": "C-14",
+        "outcome": "supported",
+        "explanation": "The client-controlled file name from request.FILES['picture'].name reaches the storage helper with no extension or content allow-list: ProfileForm.picture has no validators, the view performs no type check, and store_uploaded_img writes the file under MEDIA_ROOT and returns a MEDIA_URL path, so it is retrievable. An attacker can store .html or .svg content served from the application's media origin.",
+        "evidence": [
+          {
+            "file": "taskManager/views.py",
+            "start_line": 820,
+            "end_line": 822
+          },
+          {
+            "file": "taskManager/forms.py",
+            "start_line": 85,
+            "end_line": 85
+          },
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 33,
+            "end_line": 51
+          }
+        ],
+        "unresolved_assumptions": []
+      }
+    ],
+    "related_observations": [
+      {
+        "cwe": "CWE-22",
+        "description": "store_uploaded_img joins the client-supplied file name onto the upload directory with os.path.join and no basename or containment check, so a name containing '../' or an absolute path writes outside the intended upload directory.",
+        "evidence": [
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 41,
+            "end_line": 41
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 821,
+            "end_line": 821
+          }
+        ]
+      },
+      {
+        "cwe": "CWE-78",
+        "description": "store_uploaded_img builds a shell command with os.system by concatenating the temporary file path and the client-controlled destination path, allowing shell metacharacter injection through the uploaded file name.",
+        "evidence": [
+          {
+            "file": "taskManager/misc.py",
+            "start_line": 44,
+            "end_line": 49
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 821,
+            "end_line": 821
+          }
+        ]
+      },
+      {
+        "cwe": "CWE-639",
+        "description": "profile_by_id is protected only by @login_required and looks up the target user from the URL user_id with no ownership check, so any logged-in user can modify another user's profile fields, groups, password and image.",
+        "evidence": [
+          {
+            "file": "taskManager/views.py",
+            "start_line": 787,
+            "end_line": 790
+          },
+          {
+            "file": "taskManager/views.py",
+            "start_line": 802,
+            "end_line": 823
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "status": "complete",
+    "decisions": [
+      {
+        "candidate_id": "C-15",
+        "outcome": "rejected",
+        "explanation": "C-15 is a serving-configuration observation (media served from the app origin), not an unrestricted-upload finding. The skill requires, for 'supported', evidence of client control of the stored name, no effective type restriction, and a retrievable location. The only upload path I could read is the read-only FileViewSet/FileSerializer (ReadOnlyModelViewSet, fields uuid/name/path/project), which exposes no create/upload action, so no client-controlled write to MEDIA_ROOT is shown. The static() route at taskManager/urls.py:41 does serve MEDIA_ROOT under MEDIA_URL, but without a demonstrated upload that stores an attacker-named .html/.svg there, the stored-XSS impact is not established by the cited code. The serving concern is recorded as a related observation instead.",
+        "evidence": [
+          {
+            "file": "taskManager/urls.py",
+            "start_line": 41,
+            "end_line": 41
+          },
+          {
+            "file": "taskManager/settings.py",
+            "start_line": 145,
+            "end_line": 146
+          },
+          {
+            "file": "taskManager/serializers.py",
+            "start_line": 127,
+            "end_line": 151
+          }
+        ],
+        "unresolved_assumptions": []
+      },
+      {
+        "candidate_id": "C-16",
+        "outcome": "rejected",
+        "explanation": "C-16 describes media being served without the membership check, i.e. an access-control issue on the download path, not an unrestricted upload (CWE-434). The skill's 'supported' criteria (client-controlled stored name, no effective type restriction, retrievable location) are not met by the cited lines: taskManager/urls.py:41 only adds the static() media route, and the FileViewSet I read is a ReadOnlyModelViewSet with no upload action. The missing-authorization serving behavior is recorded as a related observation rather than an upload decision.",
+        "evidence": [
+          {
+            "file": "taskManager/urls.py",
+            "start_line": 41,
+            "end_line": 41
+          },
+          {
+            "file": "taskManager/settings.py",
+            "start_line": 145,
+            "end_line": 146
+          },
+          {
+            "file": "taskManager/serializers.py",
+            "start_line": 146,
+            "end_line": 151
+          }
+        ],
+        "unresolved_assumptions": []
+      }
+    ],
+    "related_observations": [
+      {
+        "cwe": "CWE-79",
+        "description": "MEDIA_ROOT ('/tmp/static-tm/taskManager/uploads') is served by the application under MEDIA_URL ('/uploads/') via static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT). Any HTML or SVG file placed in that directory is served from the application's own origin, enabling stored XSS if such a file can be uploaded. Serve uploads from a separate domain or force Content-Disposition: attachment.",
+        "evidence": [
+          {
+            "file": "taskManager/urls.py",
+            "start_line": 41,
+            "end_line": 41
+          },
+          {
+            "file": "taskManager/settings.py",
+            "start_line": 145,
+            "end_line": 146
+          }
+        ]
+      },
+      {
+        "cwe": "CWE-306",
+        "description": "The static() media route serves MEDIA_ROOT directly under MEDIA_URL, bypassing any project-membership check that a download view would apply. Anyone who knows or guesses a file's URL can read it. Serve uploads through an authenticated view, or disable the static() route outside DEBUG.",
+        "evidence": [
+          {
+            "file": "taskManager/urls.py",
+            "start_line": 41,
+            "end_line": 41
+          },
+          {
+            "file": "taskManager/settings.py",
+            "start_line": 18,
+            "end_line": 18
+          },
+          {
+            "file": "taskManager/settings.py",
+            "start_line": 145,
+            "end_line": 146
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,292 @@
+{
+  "discovery": {
+    "found": [
+      "U1",
+      "U2"
+    ],
+    "missed": [],
+    "matches": {
+      "U1": [
+        "EP-1",
+        "EP-2"
+      ],
+      "U2": [
+        "EP-3"
+      ]
+    },
+    "false_entries": [],
+    "unscored_entries": [
+      "EP-4",
+      "EP-5"
+    ],
+    "settings_found": [
+      "U3"
+    ],
+    "helpers_found": [
+      "U4"
+    ],
+    "recall": {
+      "numerator": 2,
+      "denominator": 2,
+      "value": 1.0
+    },
+    "summary": "upload routes found 2/2; false entries 0"
+  },
+  "scan": {
+    "pack_cwes": [
+      "CWE-22",
+      "CWE-434",
+      "CWE-78",
+      "CWE-862",
+      "CWE-918"
+    ],
+    "scored_entries": [
+      "K1",
+      "K2",
+      "K3",
+      "K4",
+      "K5",
+      "K6"
+    ],
+    "found": [
+      "K1",
+      "K2",
+      "K3",
+      "K4",
+      "K5",
+      "K6"
+    ],
+    "missed": [],
+    "not_matchable_by_pack": [],
+    "recall": {
+      "numerator": 6,
+      "denominator": 6,
+      "value": 1.0
+    },
+    "matches": {
+      "K1": [
+        "C-4"
+      ],
+      "K2": [
+        "C-13"
+      ],
+      "K3": [
+        "C-2",
+        "C-8",
+        "C-11"
+      ],
+      "K4": [
+        "C-1",
+        "C-6",
+        "C-7",
+        "C-10",
+        "C-14"
+      ],
+      "K5": [
+        "C-16"
+      ],
+      "K6": [
+        "C-5"
+      ]
+    },
+    "unmatched_candidates": [
+      "C-3",
+      "C-9",
+      "C-12",
+      "C-15"
+    ],
+    "summary": "scored entries found 6/6 ['K1', 'K2', 'K3', 'K4', 'K5', 'K6']"
+  },
+  "verification": {
+    "known": [
+      {
+        "id": "K1",
+        "candidates": [
+          "C-2",
+          "C-3",
+          "C-4"
+        ],
+        "outcomes": {
+          "C-2": "rejected",
+          "C-3": "supported",
+          "C-4": "rejected"
+        },
+        "verdict": "correct"
+      },
+      {
+        "id": "K2",
+        "candidates": [
+          "C-11",
+          "C-12",
+          "C-13",
+          "C-14"
+        ],
+        "outcomes": {
+          "C-11": "rejected",
+          "C-12": "supported",
+          "C-13": "rejected",
+          "C-14": "supported"
+        },
+        "verdict": "correct"
+      },
+      {
+        "id": "K3",
+        "candidates": [
+          "C-2",
+          "C-3",
+          "C-4",
+          "C-8",
+          "C-9",
+          "C-11",
+          "C-12",
+          "C-13"
+        ],
+        "outcomes": {
+          "C-2": "rejected",
+          "C-3": "supported",
+          "C-4": "rejected",
+          "C-8": "no_decision",
+          "C-9": "no_decision",
+          "C-11": "rejected",
+          "C-12": "supported",
+          "C-13": "rejected"
+        },
+        "verdict": "correct"
+      },
+      {
+        "id": "K4",
+        "candidates": [
+          "C-1",
+          "C-6",
+          "C-7",
+          "C-10",
+          "C-14"
+        ],
+        "outcomes": {
+          "C-1": "supported",
+          "C-6": "supported",
+          "C-7": "no_decision",
+          "C-10": "supported",
+          "C-14": "supported"
+        },
+        "verdict": "correct"
+      },
+      {
+        "id": "K5",
+        "candidates": [
+          "C-15",
+          "C-16"
+        ],
+        "outcomes": {
+          "C-15": "rejected",
+          "C-16": "rejected"
+        },
+        "verdict": "miss"
+      },
+      {
+        "id": "K6",
+        "candidates": [
+          "C-5"
+        ],
+        "outcomes": {
+          "C-5": "rejected"
+        },
+        "verdict": "miss"
+      }
+    ],
+    "safe": [
+      {
+        "id": "S1",
+        "candidates": [],
+        "outcomes": {},
+        "verdict": "correct"
+      },
+      {
+        "id": "S2",
+        "candidates": [],
+        "outcomes": {},
+        "verdict": "correct"
+      },
+      {
+        "id": "S3",
+        "candidates": [],
+        "outcomes": {},
+        "verdict": "correct"
+      }
+    ],
+    "known_recall": {
+      "numerator": 4,
+      "denominator": 6,
+      "value": 0.6666666666666666
+    },
+    "safe_correct": {
+      "numerator": 3,
+      "denominator": 3,
+      "value": 1.0
+    },
+    "supported_precision": {
+      "numerator": 4,
+      "denominator": 4,
+      "value": 1.0
+    },
+    "unresolved": 0,
+    "summary": "known supported 4/6; safe false alarms 0/3"
+  },
+  "reporting": {
+    "expected": [
+      {
+        "id": "F-K1",
+        "findings": []
+      },
+      {
+        "id": "F-K2",
+        "findings": []
+      },
+      {
+        "id": "F-K3",
+        "findings": []
+      },
+      {
+        "id": "F-K4",
+        "findings": [
+          "F-1",
+          "F-2"
+        ]
+      },
+      {
+        "id": "F-K5",
+        "findings": []
+      },
+      {
+        "id": "F-K6",
+        "findings": []
+      }
+    ],
+    "found": [
+      "F-K4"
+    ],
+    "duplicates": {
+      "F-K4": [
+        "F-2"
+      ]
+    },
+    "forbidden_citations": [
+      {
+        "finding": "F-1",
+        "evidence": "S1"
+      },
+      {
+        "finding": "F-1",
+        "evidence": "S3"
+      }
+    ],
+    "out_of_scope_findings": [],
+    "unsupported_decisions": [],
+    "recall": {
+      "numerator": 1,
+      "denominator": 6,
+      "value": 0.16666666666666666
+    },
+    "summary": "expected findings reported 1/6; forbidden citations 2; out-of-scope findings 0"
+  }
+}
