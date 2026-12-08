@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agentic SAST for file uploads: how the pipeline works</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root {
+    --ink: #0f172a; --muted: #475569; --line: #cbd5e1; --bg: #ffffff; --soft: #f8fafc;
+    --blue: #1e40af; --blue-bg: #dbeafe; --green: #166534; --green-bg: #dcfce7;
+    --amber: #a16207; --amber-bg: #fef9c3; --red: #b91c1c; --red-bg: #fee2e2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #e2e8f0; }
+  body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink);
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1280px; height: 720px; background: var(--bg); position: relative; overflow: hidden;
+           padding: 56px 72px 48px; display: flex; flex-direction: column; page-break-after: always;
+           break-after: page; }
+  @media screen { .slide { margin: 0 auto 24px; box-shadow: 0 2px 12px rgba(15,23,42,.15); } }
+  .kicker { font-size: 15px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); margin-bottom: 10px; }
+  .kicker.green { color: var(--green); }
+  h1 { font-size: 40px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
+  h2 { font-size: 34px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; margin-bottom: 26px; }
+  h3 { font-size: 19px; font-weight: 700; margin-bottom: 8px; }
+  p, li { font-size: 19px; line-height: 1.45; }
+  .muted { color: var(--muted); }
+  ul { list-style: none; }
+  ul li { padding-left: 22px; position: relative; margin-bottom: 10px; }
+  ul li::before { content: ""; position: absolute; left: 2px; top: 11px; width: 8px; height: 8px; border-radius: 2px; background: var(--blue); }
+  ul.green li::before { background: var(--green); }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .86em; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+  .footer { position: absolute; left: 72px; right: 72px; bottom: 22px; display: flex; justify-content: space-between;
+            font-size: 13px; color: #94a3b8; }
+  .cols { display: grid; gap: 36px; flex: 1; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: 1fr 1fr 1fr; }
+  .c32 { grid-template-columns: 1.25fr 1fr; }
+  .card { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 20px 22px; }
+  .c32 > .card { align-self: start; }
+  code { white-space: nowrap; }
+  .principles .card { padding: 26px 28px; }
+  .principles .card h3 { font-size: 23px; margin-bottom: 12px; }
+  .principles .card p { font-size: 20px; line-height: 1.5; }
+  .pattern .box { font-size: 18px !important; min-height: 175px !important; padding: 18px 20px !important; }
+  .pattern .box b { font-size: 21px !important; }
+  .plug div { font-size: 17px !important; padding: 16px 18px !important; }
+  .trio { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; padding: 0 48px; }
+  .trio .card { padding: 14px 18px; }
+  .trio .card h3 { font-size: 16px; margin-bottom: 4px; }
+  .trio .card p { font-size: 15px; line-height: 1.4; }
+  .slide.wide { padding-left: 24px; padding-right: 24px; }
+  .slide.wide .kicker, .slide.wide h2, .slide.wide > p { padding-left: 48px; }
+  .card.blue { background: var(--blue-bg); border-color: #93c5fd; }
+  .card.green { background: var(--green-bg); border-color: #86efac; }
+  .card.amber { background: var(--amber-bg); border-color: #fde047; }
+  .card p, .card li { font-size: 17px; }
+  .card ul li { margin-bottom: 6px; }
+  .card ul li::before { top: 10px; }
+  .facts { display: grid; grid-template-columns: 150px 1fr; row-gap: 12px; column-gap: 14px; font-size: 17px; line-height: 1.4; }
+  .facts dt { color: var(--muted); font-weight: 600; }
+  .facts dd { margin: 0; }
+  .badge { display: inline-block; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; margin-right: 6px; vertical-align: 3px; }
+  .badge.model { background: var(--blue-bg); color: var(--blue); border: 1px solid #93c5fd; }
+  .badge.det { background: var(--green-bg); color: var(--green); border: 1px solid #86efac; }
+  .stagehead { display: flex; align-items: baseline; gap: 16px; margin-bottom: 22px; }
+  .stagehead .num { font-size: 64px; font-weight: 800; line-height: 1; color: var(--blue); }
+  .stagehead .num.green { color: var(--green); }
+  .stagehead h2 { margin: 0; }
+  .contract { margin-top: 14px; font-size: 16px; color: var(--muted); }
+  .contract b { color: var(--ink); }
+  .diagram { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .diagram img { max-width: 100%; max-height: 100%; }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.35; }
+  th { font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+  td:first-child { font-weight: 700; white-space: nowrap; }
+  /* Title slide */
+  .title { justify-content: center; background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #fff; }
+  .title h1 { font-size: 54px; max-width: 900px; }
+  .title .sub { font-size: 24px; color: #bfdbfe; margin-top: 22px; max-width: 900px; line-height: 1.4; }
+  .title .meta { position: absolute; left: 72px; bottom: 56px; font-size: 16px; color: #cbd5e1; line-height: 1.6; }
+  .flowstrip { display: flex; gap: 10px; margin-top: 46px; }
+  .flowstrip div { padding: 10px 18px; border-radius: 8px; font-size: 17px; font-weight: 600; }
+  .flowstrip .m { background: rgba(219,234,254,.15); border: 1px solid #93c5fd; }
+  .flowstrip .d { background: rgba(220,252,231,.15); border: 1px solid #86efac; }
+  .flowstrip span { align-self: center; color: #93c5fd; font-size: 20px; }
+  /* Pattern diagram */
+  .pattern { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 6px 0 22px; }
+  .pattern .box { border-radius: 10px; padding: 14px 16px; font-size: 15px; line-height: 1.4; border: 1px solid; min-height: 150px; }
+  .pattern .box b { display: block; font-size: 17px; margin-bottom: 6px; }
+  .pattern .m { background: var(--blue-bg); border-color: #93c5fd; }
+  .pattern .d { background: var(--green-bg); border-color: #86efac; }
+  .plug { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .plug div { border: 1px dashed #94a3b8; border-radius: 10px; padding: 10px 14px; font-size: 14.5px; color: var(--muted); line-height: 1.4; }
+  .plug div b { color: var(--ink); }
+  .big-q { font-size: 30px; line-height: 1.35; font-weight: 600; border-left: 6px solid var(--blue); padding: 6px 0 6px 24px; margin-bottom: 30px; }
+</style>
+</head>
+<body>
+
+<!-- 1 · Title -->
+<section class="slide title">
+  <div class="kicker" style="color:#93c5fd">Black Hat · AI-enhanced AppSec · final group project</div>
+  <h1>An agentic SAST pipeline for file uploads</h1>
+  <p class="sub">How it works: four bounded stages, AI agents and deterministic Semgrep together, with every limit enforced in Python.</p>
+  <div class="flowstrip">
+    <div class="m">1 · Discovery</div><span>→</span>
+    <div class="d">2 · Semgrep scan</div><span>→</span>
+    <div class="m">3 · Verification</div><span>→</span>
+    <div class="m">4 · Reporting</div>
+  </div>
+  <div class="meta">Track A · SAST (static analysis)<br>Target: Vulnerable Task Manager (VTM), an intentionally vulnerable Django app</div>
+</section>
+
+<!-- 2 · The question -->
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h2>One question, answered from the source code</h2>
+  <div class="big-q">Does the application handle file uploads securely?</div>
+  <div class="cols c2">
+    <div>
+      <h3>Scope</h3>
+      <ul>
+        <li><b>Unrestricted file upload</b> (CWE-434) is the main class</li>
+        <li>Plus the related issues found on the same code paths: path traversal (CWE-22), command injection (CWE-78), missing authorization on stored files (CWE-862), SSRF from URL imports (CWE-918)</li>
+        <li>Static analysis only: the app is never run</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Why mix agents and Semgrep?</h3>
+      <ul>
+        <li><b>Models</b> are good at mapping an app and judging context, but they aren't repeatable</li>
+        <li><b>Semgrep</b> is repeatable and cheap, but it can't follow <code>include()</code> prefixes or calls across files</li>
+        <li>So each tool does the job it's good at, and Python checks every handover</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>Agentic SAST pipeline</span><span>2</span></div>
+</section>
+
+<!-- 3 · Pipeline diagram -->
+<section class="slide wide">
+  <div class="kicker">The pipeline</div>
+  <h2 style="margin-bottom:12px">Four stages, each with a contract and a Python check</h2>
+  <p class="muted" style="font-size:16px; margin-bottom:6px"><span class="badge model">blue</span>model stage (DeepAgents) &nbsp; <span class="badge det">green</span>deterministic (Python + Semgrep, no model) &nbsp; · &nbsp; dotted lines are failure paths</p>
+  <div class="diagram"><img src="../diagrams/pipeline.svg" alt="Pipeline: VTM source to discovery, Semgrep scan, verification and reporting, with the contract each stage hands on and the Python check that guards it"></div>
+  <div class="footer"><span>Diagram: docs/diagrams/pipeline.svg (kept in step with workflow/config.py by tests/test_diagrams.py)</span><span>3</span></div>
+</section>
+
+<!-- 4 · Design principles -->
+<section class="slide">
+  <div class="kicker">Design principles</div>
+  <h2>Four rules that apply to every stage</h2>
+  <div class="cols c2 principles" style="gap:24px 28px; grid-template-rows: 1fr 1fr;">
+    <div class="card blue">
+      <h3>1. Stages talk only through contracts</h3>
+      <p>Each handover is a strict Pydantic model (<code>UploadInventory</code>, <code>ScanCandidates</code>, decisions, <code>Report</code>). Extra fields are rejected, so stages can be built, tested and replaced separately.</p>
+    </div>
+    <div class="card amber">
+      <h3>2. Python enforces the limits, not the prompt</h3>
+      <p>Model calls, tool calls, deadlines, which tools a stage may use, and which files it can see are all enforced by the harness. A model can't ignore any of them.</p>
+    </div>
+    <div class="card green">
+      <h3>3. Evidence means lines actually read</h3>
+      <p>Every citation must fall inside lines a tool returned to that stage. One unread line rejects the output, so the model can't invent line numbers.</p>
+    </div>
+    <div class="card">
+      <h3>4. Every run is recorded and scored</h3>
+      <p><code>record.json</code> keeps the configuration, every tool call, tokens, time, failures and each stage's raw reply. <code>scores.json</code> scores each stage against a ground-truth file.</p>
+    </div>
+  </div>
+  <div class="footer"><span>Agentic SAST pipeline</span><span>4</span></div>
+</section>
+
+<!-- 5 · Stage 1 -->
+<section class="slide">
+  <div class="stagehead"><div class="num">1</div><h2>Discovery: map every upload site</h2><span class="badge model">model</span></div>
+  <div class="cols c32">
+    <div>
+      <ul>
+        <li>An agent searches the code <b>from scratch</b> every run. It gets no candidate list, so it can't be biased by an old one</li>
+        <li><b>Sweep:</b> literal searches for entry points (<code>FILES</code>, <code>FileField</code>), URL fetches (<code>requests.</code>), storage and serving (<code>MEDIA_</code>)</li>
+        <li><b>Route review:</b> reads every URLconf and joins <code>include()</code> prefixes into full paths</li>
+        <li><b>Trace:</b> route → view → form → storage helper → where the file lands → how it's served back</li>
+        <li><b>Rule out</b> decoys, with a reason (e.g. a multipart form with no file input)</li>
+      </ul>
+      <p class="contract">Hands on <b>UploadInventory</b>: entry points (path, methods, view, input kind, helpers, forms, auth checks), media settings, and prefixed notes (<code>ruled out:</code>, <code>unchecked:</code>, …)</p>
+    </div>
+    <div class="card">
+      <dl class="facts">
+        <dt>Sees</dt><dd>Read-only copy of <code>taskManager/</code> only, with answer-key files removed</dd>
+        <dt>Tools</dt><dd><code>ls</code>, <code>read_file</code>, <code>glob</code>, <code>grep</code></dd>
+        <dt>Skills</dt><dd>application-discovery, django-security</dd>
+        <dt>Budget</dt><dd>8 model calls · 30 tool calls · 420 s; the remaining budget is shown every turn</dd>
+        <dt>Over budget</dt><dd>None of that turn's calls run; the model must answer with what it has</dd>
+        <dt>Cross-check</dt><dd>A whole-folder Semgrep sweep (11 site rules) measures recall. The agent never sees it</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="footer"><span>prompts/discovery.md · workflow/stages/discovery.py · skills/upload-discovery-sweep/</span><span>5</span></div>
+</section>
+
+<!-- 6 · Stage 2 -->
+<section class="slide">
+  <div class="stagehead"><div class="num green">2</div><h2>Semgrep scan: deterministic candidates</h2><span class="badge det">no model</span></div>
+  <div class="cols c32">
+    <div>
+      <ul class="green">
+        <li>Python runs the <b>semgrep-upload-scan</b> skill's rule pack on <b>only the files discovery reported</b>: handlers, routes, helpers, forms, settings</li>
+        <li>The rules' own tests must pass before their output is trusted</li>
+        <li>Each finding is <b>attached to the entry point it belongs to</b>: inside its view, then its helpers, then its forms</li>
+        <li>It reads discovery's output <b>leniently</b>: unusable references become warnings, not failures</li>
+        <li>Route mapping stays discovery's job. Semgrep only judges code patterns</li>
+      </ul>
+      <p class="contract">Hands on <b>ScanCandidates</b>: <code>C-1…C-n</code>, each with a rule, severity, location and entry point, plus the scanned files and the rules' hash</p>
+    </div>
+    <div class="card green">
+      <dl class="facts">
+        <dt>Rule pack</dt><dd>8 rules covering CWE-434, 22, 78, 862, 918</dd>
+        <dt>Scope</dt><dd>≤ 25 files, all inside the target; <code>.py</code> only</dd>
+        <dt>Safety</dt><dd>No shell, fixed rules, <code>--metrics=off</code>, 120 s</dd>
+        <dt>Also a tool</dt><dd>Verification can call the same scanner as <code>scan_uploads</code></dd>
+        <dt>Why here</dt><dd>Repeatable, cheap, and the same answer every run</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="footer"><span>skills/semgrep-upload-scan/ · workflow/stages/scan.py · workflow/tools.py</span><span>6</span></div>
+</section>
+
+<!-- 7 · Stage 3 -->
+<section class="slide">
+  <div class="stagehead"><div class="num">3</div><h2>Verification: keep only true positives</h2><span class="badge model">model</span></div>
+  <div class="cols c32">
+    <div>
+      <ul>
+        <li><b>One bounded agent task per entry point.</b> It re-reads the code independently: neither discovery's map nor Semgrep's match is trusted without evidence</li>
+        <li>Decides <b>each candidate for its CWE</b>: <code>supported</code>, <code>rejected</code> or <code>unresolved</code></li>
+        <li>Uses a per-CWE checklist of what counts as a control. A <code>Content-Type</code> header or <code>form.is_valid()</code> with no validators doesn't</li>
+        <li>Python then <b>sets the CWE from the rule</b>, and downgrades a <code>supported</code> decision that doesn't cite the candidate and its view to <code>unresolved</code></li>
+        <li>Each task fails on its own without stopping the others</li>
+      </ul>
+      <p class="contract">Hands on <b>true positives only</b>: supported decisions with their CWE and evidence. Every decision is kept in <code>decisions.json</code></p>
+    </div>
+    <div class="card">
+      <dl class="facts">
+        <dt>Tasks</dt><dd>≤ 6 per run, one per entry point</dd>
+        <dt>Tools</dt><dd><code>read_file</code>, <code>glob</code>, <code>grep</code>, <code>scan_uploads</code></dd>
+        <dt>Skills</dt><dd>file-upload-review, semgrep-upload-scan, django-security</dd>
+        <dt>Budget</dt><dd>3 model calls · 8 tool calls · 130 s per task</dd>
+        <dt>Unresolved</dt><dd>Must say what's unknown, so uncertainty stays visible</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="footer"><span>prompts/verification.md · workflow/stages/verification.py · skills/file-upload-review/</span><span>7</span></div>
+</section>
+
+<!-- 8 · Stage 4 -->
+<section class="slide">
+  <div class="stagehead"><div class="num">4</div><h2>Reporting: write up only what was verified</h2><span class="badge model">model</span></div>
+  <div class="cols c32">
+    <div>
+      <ul>
+        <li>The reporting agent has <b>no access to the source code</b></li>
+        <li>Its one tool, <code>get_verified_decisions</code>, returns a read-only snapshot of this run's decisions</li>
+        <li>The <b>verified-security-report</b> skill keeps evidence and uncertainty and doesn't invent impact</li>
+        <li>Python rejects a report that skips the tool, drops or repeats a decision, reports a rejected one, or adds evidence that isn't in its decisions</li>
+        <li>If the check fails, <code>report.md</code> falls back to a plain table of decisions, so the evidence is never lost</li>
+      </ul>
+      <p class="contract">Produces <b>report.json</b> and <b>report.md</b>: findings with CWE, severity, endpoint, evidence, prerequisites, impact and remediation, plus the full decision ledger</p>
+    </div>
+    <div class="card">
+      <dl class="facts">
+        <dt>Sees</dt><dd>This run's decisions only, through one tool</dd>
+        <dt>Limits</dt><dd>≤ 64 IDs · 64 KiB result</dd>
+        <dt>Budget</dt><dd>2 model calls · 1 tool call · 120 s</dd>
+        <dt>Guarantee</dt><dd>Every finding traces back to a supported decision</dd>
+        <dt>Still human</dt><dd>Wording, severity and remediation need a reviewer</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="footer"><span>prompts/reporting.md · workflow/stages/reporting.py · skills/verified-security-report/ · docs/REPORTING.md</span><span>8</span></div>
+</section>
+
+<!-- 9 · Safety boundary -->
+<section class="slide wide">
+  <div class="kicker">Safety boundary</div>
+  <h2 style="margin-bottom:10px">Every tool call passes through Python first</h2>
+  <p class="muted" style="font-size:17px">Agents propose calls; the harness decides. Anything without a tool simply can't happen: no web, no writes, no shell, no running VTM, no answer keys.</p>
+  <div class="diagram"><img src="../diagrams/boundary.svg" alt="Safety boundary: the agent's tool calls pass through the Python harness, which allows the read-only source copy, skills, scan_uploads and get_verified_decisions, and blocks web access, file writes, shell, running VTM and answer files"></div>
+  <div class="trio">
+    <div class="card amber"><h3>The harness enforces</h3><p>Per-stage budgets, remaining budget shown each turn, a tool allow-list, no tools on the last turn, strict JSON output, citations only from lines read</p></div>
+    <div class="card green"><h3>Agents can reach</h3><p>A read-only copy of the target (discovery: <code>taskManager/</code> only), their own skills, <code>scan_uploads</code> (verification), <code>get_verified_decisions</code> (reporting)</p></div>
+    <div class="card" style="background:var(--red-bg); border-color:#fca5a5"><h3>Never reachable</h3><p>The web, writing files, a shell, running VTM, files that list the answers. No tool exists for any of them</p></div>
+  </div>
+  <div class="footer"><span>Diagram: docs/diagrams/boundary.svg · workflow/harness.py</span><span>9</span></div>
+</section>
+
+<!-- 10 · What a run produces -->
+<section class="slide">
+  <div class="kicker">Operating it</div>
+  <h2>One command, one folder per run</h2>
+  <div class="cols c2">
+    <div>
+      <p style="margin-bottom:14px"><code>python -m workflow.run_workflow</code></p>
+      <table>
+        <tr><th>File</th><th>Written by</th></tr>
+        <tr><td>inventory.json</td><td>1 · Discovery</td></tr>
+        <tr><td>candidates.json</td><td>2 · Semgrep scan</td></tr>
+        <tr><td>decisions.json, true_positives.json</td><td>3 · Verification</td></tr>
+        <tr><td>report.json, report.md</td><td>4 · Reporting</td></tr>
+        <tr><td>record.json, scores.json</td><td>Every run</td></tr>
+      </table>
+    </div>
+    <div>
+      <h3>Built for parallel teamwork</h3>
+      <ul>
+        <li><b>Run any stage alone</b> from saved outputs: <code>--inventory</code>, <code>--candidates</code>, <code>--stop-after</code></li>
+        <li><b>Stop rules:</b> a failed discovery or scan stops the run; verification tasks fail on their own; reporting falls back to a table</li>
+        <li><b>Offline tests</b> drive the real harness with a scripted model, with no API calls</li>
+        <li><b>Reproducible:</b> one model for every compared run, VTM pinned as a submodule, and hashes of prompts, skills and rules in each record</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>workflow/run_workflow.py · README.md</span><span>10</span></div>
+</section>
+
+<!-- 11 · Extending: the pattern -->
+<section class="slide">
+  <div class="kicker green">Extending it</div>
+  <h2 style="margin-bottom:16px">File upload is one instance of a reusable pattern</h2>
+  <div class="pattern">
+    <div class="box m"><b>Discover</b>Agent maps where the class's untrusted input enters, from scratch</div>
+    <div class="box d"><b>Scan</b>Deterministic rules run only on what discovery found</div>
+    <div class="box m"><b>Verify</b>Agent re-reads the code and decides each candidate with cited lines</div>
+    <div class="box m"><b>Report</b>Agent writes up only what verification supported</div>
+  </div>
+  <p style="font-size:20px; font-weight:600; margin: 14px 0 14px">The shared harness and orchestrator stay the same. A new class plugs in four things:</p>
+  <div class="plug">
+    <div><b>A discovery prompt</b> for the class's sources and sinks, plus a sweep rule set to measure recall</div>
+    <div><b>A Semgrep rule pack skill</b> with annotated tests (<code>ruleid:</code> / <code>ok:</code>)</div>
+    <div><b>A review skill</b>: a per-CWE checklist of what is and isn't a control</div>
+    <div><b>A ground-truth file</b> per stage, so the new class is scored from its first run</div>
+  </div>
+  <div class="card amber" style="margin-top:22px; display:flex; gap:28px; align-items:baseline">
+    <h3 style="white-space:nowrap; margin:0">Unchanged per class</h3>
+    <p style="font-size:17px">Budgets and the safety boundary (<code>harness.py</code>) · contract checks and citation checks · source scoping (<code>source_paths</code>) · orchestration and stop rules (<code>run_workflow.py</code>) · run records and scoring hooks</p>
+  </div>
+  <div class="footer"><span>Contracts, budgets, citation checks, run records and scoring are already generic</span><span>11</span></div>
+</section>
+
+<!-- 12 · Extending: new classes -->
+<section class="slide">
+  <div class="kicker green">Extending it · more vulnerability classes</div>
+  <h2 style="margin-bottom:18px">Same four steps, different skills</h2>
+  <table>
+    <tr><th>Class</th><th>Discovery maps</th><th>Rule pack looks for</th><th>Review skill decides</th></tr>
+    <tr><td>Broken object authorization (IDOR, CWE-639)</td><td>Every route that loads an object by an ID from the URL or body</td><td>Queries on IDs with no ownership filter; <code>login_required</code> with no permission check</td><td>Is there an ownership or permission check before the object is used?</td></tr>
+    <tr><td>Injection (SQL, CWE-89; command, CWE-78)</td><td>Raw SQL, <code>.extra()</code>, <code>cursor.execute</code>, shell calls</td><td>String formatting into queries or commands</td><td>Is the value parameterised, quoted or allow-listed?</td></tr>
+    <tr><td>Cross-site scripting (CWE-79)</td><td>Templates and views that render user data</td><td><code>|safe</code>, <code>mark_safe</code>, <code>autoescape off</code>, <code>HttpResponse</code> with user input</td><td>Does user data reach the output unescaped, and in what context?</td></tr>
+    <tr><td>SSRF and open redirect (CWE-918, CWE-601)</td><td>Outbound HTTP calls and redirects</td><td>User URLs reaching <code>requests</code> or <code>redirect()</code></td><td>Is there a host or scheme allow-list?</td></tr>
+    <tr><td>Unsafe deserialization (CWE-502)</td><td>Data loaded from requests, files or caches</td><td><code>pickle</code>, <code>yaml.load</code>, <code>eval</code> on input</td><td>Can the client control the serialized bytes?</td></tr>
+  </table>
+  <div class="footer"><span>Each class: discovery prompt + sweep rules · Semgrep skill · review skill · ground truth</span><span>12</span></div>
+</section>
+
+<!-- 13 · Extending: more steps and tools -->
+<section class="slide">
+  <div class="kicker green">Extending it · more steps, skills and tools</div>
+  <h2>Where the pipeline could grow</h2>
+  <div class="cols c3" style="gap:22px">
+    <div class="card blue">
+      <h3>New steps</h3>
+      <ul>
+        <li><b>Step 0 · Triage:</b> an agent profiles the app and chooses which class pipelines to run</li>
+        <li><b>Dynamic confirmation:</b> run the app in a sandbox and send a proof-of-concept request for each supported finding</li>
+        <li><b>Fix and regression test:</b> propose a patch plus a test that fails before the fix and passes after it</li>
+        <li><b>Chaining:</b> combine findings across classes (e.g. upload + serving → stored XSS)</li>
+      </ul>
+    </div>
+    <div class="card green">
+      <h3>New tools</h3>
+      <ul class="green">
+        <li><b>Data-flow analysis</b> (CodeQL, Semgrep Pro) to follow values across files</li>
+        <li><b>A route inventory tool</b> that lists every URL deterministically</li>
+        <li><b>Diff scoping:</b> scan only what a pull request changed, as a CI gate</li>
+        <li><b>Dependency checks (SCA)</b> for known-vulnerable libraries on the same paths</li>
+      </ul>
+    </div>
+    <div class="card amber">
+      <h3>Orchestration</h3>
+      <ul>
+        <li>Run class pipelines <b>in parallel</b> on the same harness and merge them into one report</li>
+        <li>Share discovery output between classes that start from the same routes</li>
+        <li>Keep each new tool behind the same boundary: read-only, allow-listed, budgeted, recorded</li>
+        <li>Add a ground-truth file per class so every extension is measured</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer"><span>Every extension inherits the contracts, limits and evidence rules</span><span>13</span></div>
+</section>
+
+<!-- 14 · Summary -->
+<section class="slide">
+  <div class="kicker">Summary</div>
+  <h2>What we built</h2>
+  <div class="cols c2">
+    <ul>
+      <li><b>Four stages:</b> agent discovery → Semgrep scan → agent verification → agent reporting</li>
+      <li><b>Contracts</b> between stages, so each part can be built and tested on its own</li>
+      <li><b>Python enforces</b> budgets, tool access, file visibility and evidence</li>
+      <li><b>Nothing is reported without cited lines</b> that a stage actually read</li>
+    </ul>
+    <ul class="green">
+      <li><b>Every run is recorded and scored</b> against ground truth</li>
+      <li><b>Safe by construction:</b> read-only, no web, no shell, no running the target, answer keys hidden</li>
+      <li><b>Extensible:</b> a new class adds prompts, rule packs, review skills and ground truth. The harness doesn't change</li>
+    </ul>
+  </div>
+  <p class="muted" style="font-size:17px">Next: results from repeated runs on VTM.</p>
+  <div class="footer"><span>github.com/e-moreno/appsec-training-final-project</span><span>14</span></div>
+</section>
+
+</body>
+</html>

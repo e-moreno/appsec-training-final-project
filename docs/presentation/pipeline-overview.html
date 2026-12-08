@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DROPZONE: how our AI security pipeline works (ELI5)</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root {
+    --ink: #0f172a; --muted: #475569; --line: #cbd5e1; --soft: #f8fafc;
+    --blue: #1e40af; --blue-bg: #dbeafe; --green: #166534; --green-bg: #dcfce7;
+    --amber: #a16207; --amber-bg: #fef9c3; --red: #b91c1c; --red-bg: #fee2e2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #e2e8f0; }
+  body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink);
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1280px; height: 720px; background: #fff; position: relative; overflow: hidden;
+           padding: 48px 64px 44px; display: flex; flex-direction: column; break-after: page; }
+  @media screen { .slide { margin: 0 auto 24px; box-shadow: 0 2px 12px rgba(15,23,42,.15); } }
+  .kicker { font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); margin-bottom: 8px; }
+  .kicker.green { color: var(--green); }
+  h2 { font-size: 34px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; margin-bottom: 10px; }
+  .lede { font-size: 20px; line-height: 1.45; color: var(--muted); margin-bottom: 18px; max-width: 1080px; }
+  .lede b { color: var(--ink); }
+  p, li { font-size: 18px; line-height: 1.45; }
+  ul { list-style: none; }
+  ul li { padding-left: 20px; position: relative; margin-bottom: 6px; }
+  ul li::before { content: ""; position: absolute; left: 2px; top: 10px; width: 7px; height: 7px; border-radius: 2px; background: currentColor; opacity: .55; }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .85em; background: rgba(15,23,42,.06); padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
+  .footer { position: absolute; left: 64px; right: 64px; bottom: 18px; display: flex; justify-content: space-between; font-size: 13px; color: #94a3b8; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; background: var(--soft); }
+  .card.blue { background: var(--blue-bg); border-color: #93c5fd; }
+  .card.green { background: var(--green-bg); border-color: #86efac; }
+  .card.amber { background: var(--amber-bg); border-color: #fde047; }
+  .card.red { background: var(--red-bg); border-color: #fca5a5; }
+  .card h3 { font-size: 20px; margin-bottom: 6px; }
+  .card p, .card li { font-size: 17px; }
+  .diagram { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .diagram img { max-width: 100%; max-height: 100%; }
+  .slide.wide { padding-left: 20px; padding-right: 20px; }
+  .slide.wide > .kicker, .slide.wide > h2, .slide.wide > .lede, .slide.wide > .row { margin-left: 44px; margin-right: 44px; }
+
+  /* Title */
+  .title { justify-content: center; background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #fff; }
+  .title h1 { font-size: 56px; line-height: 1.12; font-weight: 800; letter-spacing: -.015em; max-width: 1000px; }
+  .title .q { font-size: 28px; color: #bfdbfe; margin-top: 26px; font-weight: 500; }
+  .title .eli5 { margin-top: 40px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; max-width: 1080px; }
+  .title .eli5 div { border: 1px solid rgba(191,219,254,.5); border-radius: 12px; padding: 14px 16px; background: rgba(255,255,255,.06); }
+  .title .eli5 b { display: block; font-size: 19px; margin-bottom: 4px; }
+  .title .eli5 span { font-size: 16px; color: #cbd5e1; line-height: 1.4; }
+  .title .brand { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 30px; font-weight: 800; letter-spacing: .28em;
+                   color: #4ade80; text-shadow: 0 0 14px rgba(74,222,128,.55); margin-bottom: 10px; }
+  .title .brand .prompt { color: #86efac; letter-spacing: 0; margin-right: 6px; opacity: .8; }
+  .title .brand .cursor { display: inline-block; width: 16px; height: 28px; background: #4ade80; vertical-align: -4px; margin-left: 4px;
+                          box-shadow: 0 0 10px rgba(74,222,128,.7); }
+  .title .eli5note { margin-top: 14px; font-size: 18px; color: #cbd5e1; display: flex; align-items: center; gap: 12px; }
+  .title .eli5note span { font-size: 14px; font-weight: 800; letter-spacing: .08em; color: #0f172a; background: #fde047;
+                          padding: 4px 10px; border-radius: 999px; flex: none; }
+  .title .eli5 { margin-top: 28px !important; }
+  .title .meta { position: absolute; left: 64px; bottom: 44px; font-size: 15px; color: #94a3b8; }
+
+  /* Four quarters */
+  .quad { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 16px; min-height: 0; }
+  .q { border-radius: 12px; padding: 16px 20px 14px; border: 1px solid; display: flex; flex-direction: column; }
+  .q.m { background: var(--blue-bg); border-color: #93c5fd; }
+  .q.d { background: var(--green-bg); border-color: #86efac; }
+  .q .head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .q .num { font-size: 40px; font-weight: 800; line-height: 1; color: var(--blue); }
+  .q.d .num { color: var(--green); }
+  .q .name { font-size: 22px; font-weight: 700; }
+  .q .who { font-size: 13px; font-weight: 700; padding: 2px 9px; border-radius: 999px; margin-left: auto; align-self: center; }
+  .q.m .who { background: #fff; color: var(--blue); border: 1px solid #93c5fd; }
+  .q.d .who { background: #fff; color: var(--green); border: 1px solid #86efac; }
+  .q .like { font-size: 17px; font-style: italic; color: var(--muted); margin-bottom: 8px; }
+  .q li { font-size: 16.5px; margin-bottom: 3px; line-height: 1.38; }
+  .q .out { margin-top: auto; font-size: 14px; color: var(--muted); border-top: 1px dashed rgba(15,23,42,.2); padding-top: 7px; }
+  .q .out b { color: var(--ink); }
+
+  .row { display: grid; gap: 16px; }
+  .r3 { grid-template-columns: 1fr 1fr 1fr; }
+  .r4 { grid-template-columns: repeat(4, 1fr); }
+  .chip { display: inline-block; font-size: 15px; padding: 5px 12px; border-radius: 999px; background: #fff; border: 1px solid var(--line); margin: 0 6px 8px 0; }
+  .plain td, .plain th { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 16.5px; line-height: 1.35; }
+  .plain th { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .plain td:first-child { font-weight: 700; white-space: nowrap; }
+  .toolbox .card h3 { font-size: 24px; margin-bottom: 12px; }
+  .toolbox .card li { font-size: 20px; margin-bottom: 12px; line-height: 1.45; }
+  .toolbox .card li::before { top: 12px; }
+  .plain td { font-size: 18px !important; padding: 10px 12px !important; }
+  table.plain { border-collapse: collapse; width: 100%; }
+
+  /* Results */
+  .results { flex: 1; display: grid; grid-template-columns: 1.05fr 1fr; gap: 22px; min-height: 0; }
+  table.score { border-collapse: separate; border-spacing: 0 6px; width: 100%; align-self: start; }
+  .score th { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); text-align: center; padding: 0 6px 2px; }
+  .score th:first-child { text-align: left; }
+  .score td { font-size: 22px; font-weight: 700; text-align: center; padding: 8px 6px; }
+  .score td:first-child { text-align: left; font-size: 17px; font-weight: 700; padding-left: 0; white-space: nowrap; }
+  .score td:first-child span { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .score td.ok { background: var(--green-bg); color: var(--green); border-radius: 8px; }
+  .score td.mid { background: var(--amber-bg); color: var(--amber); border-radius: 8px; }
+  .score td.bad { background: var(--red-bg); color: var(--red); border-radius: 8px; font-size: 18px; }
+  .score td small { font-size: 12px; font-weight: 500; }
+  .score td.all { box-shadow: inset 0 0 0 2px currentColor; }
+  .score td.all small { display: block; }
+  .score tr.cost td { font-size: 14px; font-weight: 500; color: var(--muted); padding-top: 4px; }
+  .learned { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
+  .learned .card { padding: 13px 16px; }
+  .learned .card h3 { font-size: 17px; margin-bottom: 4px; }
+  .learned .card p { font-size: 15px; line-height: 1.4; }
+  /* What's next */
+  .next { flex: 1; display: grid; grid-template-columns: 0.85fr 1.3fr 1.1fr; gap: 16px; min-height: 0; }
+  .next .card h3 { font-size: 19px; margin-bottom: 8px; }
+  .next .card { padding: 20px 22px; }
+  .next .card h3 { font-size: 21px !important; margin-bottom: 12px !important; }
+  .next .card p, .next .card li { font-size: 18px; line-height: 1.45; }
+  .next .card li { margin-bottom: 12px; }
+  .next .card li::before { top: 11px; }
+  table.mini { border-collapse: collapse; width: 100%; }
+  .mini td { font-size: 16.5px; padding: 8px 4px; border-top: 1px solid rgba(15,23,42,.12); vertical-align: top; line-height: 1.35; }
+  .mini td:first-child { font-weight: 700; white-space: nowrap; padding-right: 10px; }
+
+  /* Slide 6: lesson pack + bug types */
+  .pack { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; align-items: center; gap: 10px;
+          background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
+  .pk { display: flex; align-items: center; gap: 12px; }
+  .pk svg { width: 54px; height: 54px; flex: none; }
+  .pk b { display: block; font-size: 17px; }
+  .pk span { font-size: 14px; color: var(--muted); line-height: 1.35; display: block; }
+  .pack .arrow { font-size: 26px; font-weight: 700; color: #94a3b8; }
+  .bugs { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; min-height: 0; }
+  .bug { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: #fff; display: flex; flex-direction: column;
+         box-shadow: 0 1px 3px rgba(15,23,42,.06); }
+  .bug svg { width: 100%; height: auto; background: linear-gradient(180deg, #f8fafc, #eef2ff); border-radius: 8px; padding: 6px; margin-bottom: 10px; }
+  .bug h3 { font-size: 18px; margin-bottom: 6px; }
+  .bug .ask { font-size: 16px; line-height: 1.4; margin-bottom: 8px; }
+  .bug .beep { font-size: 14.5px; line-height: 1.4; color: var(--muted); border-left: 3px solid #86efac; padding-left: 9px; margin-bottom: 10px; }
+  .bug .judge { font-size: 14.5px; color: var(--green); font-weight: 600; margin-top: auto; line-height: 1.35; }
+</style>
+</head>
+<body>
+
+<!-- 1 · Title -->
+<section class="slide title">
+  <div class="kicker" style="color:#93c5fd">Black Hat · AI-enhanced AppSec · final project</div>
+  <div class="brand"><span class="prompt">&gt;_</span> DROPZONE<span class="cursor"></span></div>
+  <h1>How our AI security pipeline works</h1>
+  <p class="q">The question: "Can someone upload a nasty file and hurt this app?"</p>
+  <p class="eli5note"><span>ELI5</span> These slides are explained like you're 5: simple words and everyday comparisons. The technical details are in the repo.</p>
+  <div class="eli5">
+    <div><b>1 · Explore</b><span>An AI explorer draws a map of every place files come in</span></div>
+    <div><b>2 · Scan</b><span>A rule-checking robot marks every suspicious spot on the map</span></div>
+    <div><b>3 · Check</b><span>An AI checker re-reads each spot and keeps only the real problems</span></div>
+    <div><b>4 · Report</b><span>An AI writer explains the real problems, using only proven facts</span></div>
+  </div>
+  <div class="meta">Target: Vulnerable Task Manager (VTM), a web app that is broken on purpose, for practice</div>
+</section>
+
+<!-- 2 · The big picture -->
+<section class="slide wide">
+  <div class="kicker">The big picture</div>
+  <h2>A relay race: each runner hands a checked note to the next</h2>
+  <p class="lede"><b>Blue</b> runners are AI agents: clever, but they can make things up. The <b>green</b> runner is Semgrep: not clever, but it gives the same answer every time. Between every runner, <b>Python checks the note</b>. A bad note stops the race instead of being passed on.</p>
+  <div class="diagram"><img src="../diagrams/pipeline.svg" alt="Pipeline: VTM source to discovery, Semgrep scan, verification and reporting, with the note each stage hands on and the Python check that guards it"></div>
+  <div class="footer"><span>Diagram: docs/diagrams/pipeline.svg</span><span>2</span></div>
+</section>
+
+<!-- 3 · The four steps, one quarter each -->
+<section class="slide">
+  <div class="kicker">The four steps</div>
+  <h2 style="margin-bottom:14px">Who does what</h2>
+  <div class="quad">
+    <div class="q m">
+      <div class="head"><span class="num">1</span><span class="name">Discovery</span><span class="who">AI agent</span></div>
+      <p class="like">Like an explorer drawing a treasure map.</p>
+      <ul>
+        <li>Starts from zero every time: no cheat sheet</li>
+        <li>Searches the code for places files come in, then follows each one: web address → code → where the file is saved → how it's served back</li>
+        <li>Only allowed to look in the app's own folder (<code>taskManager/</code>)</li>
+      </ul>
+      <p class="out">Hands on: <b>the map</b> of upload routes, the code that handles them, and the settings</p>
+    </div>
+    <div class="q d">
+      <div class="head"><span class="num">2</span><span class="name">Semgrep scan</span><span class="who">no AI</span></div>
+      <p class="like">Like a metal detector sweeping only where the map points.</p>
+      <ul>
+        <li>Runs fixed pattern rules, which are tested before every scan</li>
+        <li>Looks for known bad patterns: no file-type check, unsafe file names, shell commands, fetching any web address</li>
+        <li>Pins each "beep" to the upload route it belongs to</li>
+      </ul>
+      <p class="out">Hands on: <b>a list of suspects</b> (C-1, C-2, …), each with its line of code</p>
+    </div>
+    <div class="q m">
+      <div class="head"><span class="num">3</span><span class="name">Verification</span><span class="who">AI agent</span></div>
+      <p class="like">Like a fact-checker who trusts nobody.</p>
+      <ul>
+        <li>One checker per upload route re-reads the real code</li>
+        <li>Gives every suspect a verdict: <b>real</b>, <b>not real</b> or <b>not sure</b> (and says why)</li>
+        <li>Must point at lines it actually read. If it can't, the verdict becomes "not sure"</li>
+      </ul>
+      <p class="out">Hands on: <b>only the real problems</b>; every verdict is kept for the record</p>
+    </div>
+    <div class="q m">
+      <div class="head"><span class="num">4</span><span class="name">Reporting</span><span class="who">AI agent</span></div>
+      <p class="like">Like a reporter who may only quote the fact-checker.</p>
+      <ul>
+        <li>Can't see the code at all, only the checked verdicts</li>
+        <li>Writes each finding: what's wrong, where, how bad, and how to fix it</li>
+        <li>Python rejects anything it can't trace back to a verdict. Then a plain table is used instead</li>
+      </ul>
+      <p class="out">Hands on: <b>report.md</b>, the findings plus the full list of verdicts</p>
+    </div>
+  </div>
+  <div class="footer"><span>Every run also saves record.json (what happened) and scores.json (how each step did)</span><span>3</span></div>
+</section>
+
+<!-- 4 · Safety -->
+<section class="slide wide">
+  <div class="kicker">Keeping the AI safe</div>
+  <h2>The AI works in a sandbox with a strict babysitter</h2>
+  <p class="lede">The AI can only <b>ask</b> to use a tool. Python, the babysitter, says yes or no every time. The rules live in code, so the AI can't talk its way past them.</p>
+  <div class="diagram"><img src="../diagrams/boundary.svg" alt="Safety boundary: the agent's tool calls pass through the Python harness, which allows the read-only source copy, skills, scan_uploads and get_verified_decisions, and blocks web access, file writes, shell, running VTM and answer files"></div>
+  <div class="row r3" style="margin-top:12px">
+    <div class="card amber"><h3>Pocket money</h3><p>Each step gets a fixed number of AI calls, tool uses and seconds. The AI is told what's left each turn.</p></div>
+    <div class="card green"><h3>Look, don't touch</h3><p>A read-only copy of the code, and only the tools that step needs.</p></div>
+    <div class="card red"><h3>Never allowed</h3><p>The internet, changing files, running commands, running the app, or peeking at the answer key.</p></div>
+  </div>
+  <div class="footer"><span>Diagram: docs/diagrams/boundary.svg</span><span>4</span></div>
+</section>
+
+<!-- 5 · Run results -->
+<section class="slide">
+  <div class="kicker">Results</div>
+  <h2>What happened when we ran it</h2>
+  <p class="lede" style="margin-bottom:14px">3 full runs of the same code on VTM, with the same model (DeepSeek V4.1 Flash). Each step is scored against an answer key: <b>2 upload routes</b>, <b>6 known problems</b>, and <b>3 safe spots</b> that must not be flagged.</p>
+  <div class="results">
+    <table class="score">
+      <tr><th>Step</th><th>Run 1</th><th>Run 2</th><th>Run 3</th><th>Overall</th></tr>
+      <tr><td>1 · Discovery<span>upload routes found</span></td><td class="ok">2/2</td><td class="ok">2/2</td><td class="ok">2/2</td><td class="all ok">100%</td></tr>
+      <tr><td>2 · Semgrep scan<span>known problems flagged</span></td><td class="ok">6/6</td><td class="ok">6/6</td><td class="ok">6/6</td><td class="all ok">100%</td></tr>
+      <tr><td>3 · Verification<span>known problems confirmed</span></td><td class="mid">5/6</td><td class="mid">4/6</td><td class="ok">6/6</td><td class="all mid">83%</td></tr>
+      <tr><td>&nbsp;&nbsp;&nbsp;false alarms<span>safe spots flagged</span></td><td class="ok">0/3</td><td class="ok">0/3</td><td class="ok">0/3</td><td class="all ok">none</td></tr>
+      <tr><td>4 · Reporting<span>expected findings reported</span></td><td class="mid">5/6</td><td class="mid">4/6</td><td class="bad">rejected<br><small>plain table used</small></td><td class="all mid">75%<br><small>2 of 3 accepted</small></td></tr>
+      <tr class="cost"><td>Cost per run</td><td>173 s · 20 calls</td><td>135 s · 17 calls</td><td>188 s · 16 calls</td><td></td></tr>
+    </table>
+    <div class="learned">
+      <div class="card green"><h3>The front half is rock solid</h3><p>The explorer found both upload routes and the metal detector flagged all 6 known problems <b>in every run</b>. Since its budget fix, discovery has scored 2/2 in all 9 runs.</p></div>
+      <div class="card green"><h3>No false alarms, honest doubt</h3><p>The fact-checker never called a safe spot a problem. When it hadn't read enough, it said <b>"not sure"</b> and listed what was missing, rather than guessing.</p></div>
+      <div class="card amber"><h3>The checker is good, not perfect</h3><p>15 of 18 problems confirmed. "Files served with no login check" was "not sure" twice: it ran out of budget before reading the download code. Once, it wrongly cleared the SSRF.</p></div>
+      <div class="card red"><h3>The writer is the weakest link</h3><p>When accepted, it reported 9 of 12 findings, but it repeated some and quoted lines from safe code. In run 3, Python rejected its report and kept the plain table.</p></div>
+    </div>
+  </div>
+  <div class="footer"><span>Runs 20261208T171029Z-72667b, T171324Z-e69cbf, T171544Z-76e6ec · code 3fbb72b · scores.json in each run folder</span><span>5</span></div>
+</section>
+
+<!-- 6 · What's next: more bug types -->
+<section class="slide">
+  <div class="kicker green">What's next</div>
+  <h2 style="margin-bottom:6px">Teaching it new kinds of bugs</h2>
+  <p class="lede" style="margin-bottom:14px">The four steps, the babysitter and the scoring stay the same. For each new bug type we plug in one <b>lesson pack</b>:</p>
+
+  <div class="pack">
+    <div class="pk">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 14l16-6 16 6 16-6v42l-16 6-16-6-16 6z" fill="#dbeafe" stroke="#1e40af" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 8v42M40 14v42" stroke="#1e40af" stroke-width="2"/><path d="M14 36c6-2 8-10 16-8s10 10 18 4" fill="none" stroke="#b91c1c" stroke-width="2.5" stroke-dasharray="3 3"/><circle cx="48" cy="31" r="3.5" fill="#b91c1c"/></svg>
+      <div><b>Where to look</b><span>an explorer prompt for this bug's risky inputs</span></div>
+    </div>
+    <div class="arrow">+</div>
+    <div class="pk">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 52l18-30" stroke="#166534" stroke-width="4" stroke-linecap="round"/><ellipse cx="38" cy="16" rx="14" ry="8" fill="#dcfce7" stroke="#166534" stroke-width="2.5" transform="rotate(-30 38 16)"/><path d="M50 36c3 3 3 8 0 11M55 32c5 5 5 14 0 19" fill="none" stroke="#a16207" stroke-width="2.5" stroke-linecap="round"/><rect x="8" y="50" width="12" height="7" rx="2" fill="#166534"/></svg>
+      <div><b>What to beep at</b><span>a Semgrep rule set, with its own tests</span></div>
+    </div>
+    <div class="arrow">+</div>
+    <div class="pk">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="27" cy="27" r="16" fill="#dbeafe" stroke="#1e40af" stroke-width="3"/><path d="M39 39l14 14" stroke="#1e40af" stroke-width="6" stroke-linecap="round"/><path d="M19 27l6 6 11-12" fill="none" stroke="#166534" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b>How to judge</b><span>a checker skill: what really stops this bug</span></div>
+    </div>
+    <div class="arrow">+</div>
+    <div class="pk">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="20" cy="32" r="11" fill="#fef9c3" stroke="#a16207" stroke-width="3"/><circle cx="20" cy="32" r="4" fill="#fff" stroke="#a16207" stroke-width="2"/><path d="M31 32h25M48 32v8M54 32v6" stroke="#a16207" stroke-width="4" stroke-linecap="round"/></svg>
+      <div><b>An answer key</b><span>known bugs, so it's scored from day one</span></div>
+    </div>
+  </div>
+
+  <div class="bugs">
+    <div class="bug">
+      <svg viewBox="0 0 240 110" aria-hidden="true">
+        <rect x="6" y="2" width="228" height="22" rx="11" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="20" y="18" font-family="Menlo, monospace" font-size="12" fill="#475569">app.com/files/<tspan fill="#b91c1c" font-weight="700">43</tspan></text>
+        <text x="150" y="18" font-family="Menlo, monospace" font-size="11" fill="#94a3b8">was 42</text>
+        <rect x="40" y="42" width="66" height="60" rx="6" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+        <circle cx="73" cy="62" r="9" fill="#1e40af"/><path d="M57 92c2-12 30-12 32 0" fill="#1e40af"/>
+        <text x="73" y="40" text-anchor="middle" font-size="10" fill="#475569" font-family="Helvetica">you</text>
+        <rect x="134" y="42" width="66" height="60" rx="6" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
+        <circle cx="167" cy="62" r="9" fill="#b91c1c"/><path d="M151 92c2-12 30-12 32 0" fill="#b91c1c"/>
+        <text x="167" y="40" text-anchor="middle" font-size="10" fill="#475569" font-family="Helvetica">someone else</text>
+        <path d="M110 72h18" stroke="#b91c1c" stroke-width="3" stroke-linecap="round"/><path d="M122 66l7 6-7 6" fill="none" stroke="#b91c1c" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <h3>Broken access (IDOR)</h3>
+      <p class="ask">Can I open someone else's stuff by changing a number?</p>
+      <p class="beep">Beeps at: loading a record by its ID with no "who owns it?" filter</p>
+      <p class="judge">Checker asks: does the code check it's yours?</p>
+    </div>
+    <div class="bug">
+      <svg viewBox="0 0 240 110" aria-hidden="true">
+        <rect x="6" y="10" width="140" height="30" rx="6" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/>
+        <text x="16" y="30" font-family="Menlo, monospace" font-size="12" fill="#0f172a">name: <tspan fill="#b91c1c" font-weight="700">x'; DROP…</tspan></text>
+        <path d="M76 44v14" stroke="#b91c1c" stroke-width="3"/><path d="M70 52l6 7 6-7" fill="none" stroke="#b91c1c" stroke-width="3"/>
+        <rect x="30" y="62" width="200" height="42" rx="6" fill="#0f172a"/>
+        <circle cx="42" cy="72" r="3" fill="#ef4444"/><circle cx="52" cy="72" r="3" fill="#eab308"/><circle cx="62" cy="72" r="3" fill="#22c55e"/>
+        <text x="40" y="95" font-family="Menlo, monospace" font-size="12" fill="#86efac">$ run <tspan fill="#fca5a5">x'; DROP…</tspan></text>
+        <rect x="160" y="12" width="70" height="26" rx="13" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+        <text x="195" y="29" text-anchor="middle" font-size="11" font-weight="700" fill="#b91c1c" font-family="Helvetica">runs!</text>
+      </svg>
+      <h3>Injection (SQL / command)</h3>
+      <p class="ask">Can my typing be run as a command?</p>
+      <p class="beep">Beeps at: user text glued into SQL or a shell command</p>
+      <p class="judge">Checker asks: is the input kept apart from the command?</p>
+    </div>
+    <div class="bug">
+      <svg viewBox="0 0 240 110" aria-hidden="true">
+        <rect x="20" y="6" width="200" height="100" rx="8" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/>
+        <path d="M20 26h200" stroke="#94a3b8" stroke-width="1.5"/>
+        <circle cx="34" cy="16" r="3.5" fill="#ef4444"/><circle cx="46" cy="16" r="3.5" fill="#eab308"/><circle cx="58" cy="16" r="3.5" fill="#22c55e"/>
+        <rect x="34" y="38" width="120" height="8" rx="4" fill="#e2e8f0"/><rect x="34" y="52" width="90" height="8" rx="4" fill="#e2e8f0"/>
+        <rect x="34" y="68" width="172" height="26" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+        <text x="44" y="86" font-family="Menlo, monospace" font-size="12" fill="#b91c1c" font-weight="700">&lt;script&gt;steal()&lt;/…</text>
+        <path d="M184 40l14 24h-28z" fill="#fef9c3" stroke="#a16207" stroke-width="2" stroke-linejoin="round"/><text x="184" y="60" text-anchor="middle" font-size="13" font-weight="800" fill="#a16207">!</text>
+      </svg>
+      <h3>Cross-site scripting (XSS)</h3>
+      <p class="ask">Can my text turn into code in someone else's browser?</p>
+      <p class="beep">Beeps at: <code>|safe</code>, <code>mark_safe</code> or escaping switched off</p>
+      <p class="judge">Checker asks: is it made safe before it's shown?</p>
+    </div>
+    <div class="bug">
+      <svg viewBox="0 0 240 110" aria-hidden="true">
+        <rect x="14" y="30" width="56" height="70" rx="6" fill="#dbeafe" stroke="#1e40af" stroke-width="2"/>
+        <path d="M24 46h36M24 58h36M24 70h36" stroke="#1e40af" stroke-width="3" stroke-linecap="round"/>
+        <text x="42" y="22" text-anchor="middle" font-size="10" fill="#475569" font-family="Helvetica">our server</text>
+        <path d="M74 64h70" stroke="#b91c1c" stroke-width="3" stroke-dasharray="6 5"/><path d="M138 57l9 7-9 7" fill="none" stroke="#b91c1c" stroke-width="3"/>
+        <text x="110" y="54" text-anchor="middle" font-family="Menlo, monospace" font-size="10" fill="#b91c1c">url=you pick</text>
+        <rect x="156" y="36" width="72" height="56" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>
+        <rect x="178" y="56" width="28" height="22" rx="3" fill="#b91c1c"/><path d="M184 56v-6a8 8 0 0 1 16 0v6" fill="none" stroke="#b91c1c" stroke-width="3"/>
+        <text x="192" y="28" text-anchor="middle" font-size="10" fill="#475569" font-family="Helvetica">private systems</text>
+      </svg>
+      <h3>SSRF</h3>
+      <p class="ask">Can I make the server visit a site I choose?</p>
+      <p class="beep">Beeps at: a user-supplied address passed to <code>requests.get</code></p>
+      <p class="judge">Checker asks: is there a list of allowed sites?</p>
+    </div>
+  </div>
+  <p style="margin-top:14px; font-size:18px; font-weight:600">One lesson pack per bug type. Explore → scan → check → report stays the same, and so does the babysitter.</p>
+  <div class="footer"><span>DROPZONE · github.com/e-moreno/appsec-training-final-project</span><span>6</span></div>
+</section>
+
+</body>
+</html>
