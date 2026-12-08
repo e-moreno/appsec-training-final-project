@@ -16,27 +16,15 @@
 
 ## 2. Architecture
 
-```
-                         ┌──────────────────────────── run record (JSON) ────────────────────────────┐
-                         │ config · VTM SHA · per-stage outputs, tool calls, failures, tokens, time    │
-                         └─────────────────────────────────────────────────────────────────────────────┘
- VTM checkout (read-only)
-        │
-        ▼
- ┌──────────────┐  UploadInventory  ┌──────────────────┐  ScanCandidates  ┌───────────────────┐  Decisions  ┌──────────────┐
- │ 1. DISCOVERY │ ────────────────▶ │ 2. SEMGREP SCAN  │ ───────────────▶ │ 3. VERIFICATION   │ ──────────▶ │ 4. REPORTING │
- │ DeepAgents   │  routes, views,   │ deterministic    │  findings joined │ DeepAgents, one   │  supported/ │ model, no    │
- │ read-only FS │  helpers, config  │ Python + Semgrep │  to routes, plus │ bounded task per  │  rejected/  │ tools; Python│
- │ + skills     │                   │ (no model)       │  coverage diff   │ candidate         │  unresolved │ renders .md  │
- └──────────────┘                   └──────────────────┘                  └───────────────────┘             └──────────────┘
-   Python checks:                     Python checks:                        Python checks:                     Python checks:
-   schema, cited lines were read,     rule tests pass, scan errors = 0,     schema, cites lines it read in     every finding maps to a
-   status rules                       every finding mapped to a route       THIS stage, one decision per ID    supported decision; no new claims
-```
+![Workflow pipeline](diagrams/pipeline.svg)
+
+![Safety boundary: every tool call passes through Python before it reaches anything](diagrams/boundary.svg)
+
+Sources: [`diagrams/pipeline.mmd`](diagrams/pipeline.mmd), [`diagrams/boundary.mmd`](diagrams/boundary.mmd). `tests/test_diagrams.py` fails if their limits, tools, skills or rule counts drift from the code; re-export with `sh docs/diagrams/export.sh`.
 
 **Why this order.** The model maps the application first, because that is the part Semgrep cannot do well (it does not follow `include()` prefixes or cross-file calls). Semgrep then finds upload vulnerabilities deterministically and repeatably, and Python joins each finding to the routes discovery found. Route mapping is discovery's job only; Semgrep does not map routes. The verifier re-reads the code independently, so neither the model's map nor Semgrep's pattern matching is trusted without evidence. Reporting only formats what verification supported.
 
-**Stop and continue rules.** Stage 1 or 2 failing stops the run (there is nothing to verify). In stage 3, each candidate is its own bounded task: one candidate failing is recorded as `unresolved / stage_failure` and the others continue. Stage 4 runs if at least one decision exists.
+**Stop and continue rules.** Stage 1 or 2 failing stops the run (there is nothing to verify); a scan with no candidates ends it as `complete_no_candidates`. In stage 3, the candidates are grouped by entry point (candidates with none form their own group), and each group is one bounded task, up to 6 tasks. A failed task produces no decisions: its error category is kept in its task record, its candidates are absent from `decisions.json`, and the other tasks continue. Groups beyond the sixth are not verified, and no record notes them. Stage 4 runs if at least one task succeeded (otherwise `failed_verification`); if its check fails, `report.md` falls back to a plain table of the decisions.
 
 ## 3. Components
 
@@ -141,7 +129,7 @@ class ScanCandidates(StrictModel):
 | Agent | Same read-only backend and tools as stage 1, plus `scan_uploads` restricted to rerunning the pack on one file. Skills: `file-upload-review` (new) and `django-security`. |
 | Grouping | One task per entry point (all its candidates together), so the agent reads the view and helpers once. Config-only candidates go with the entry point they affect. |
 | Limits (Python) | Per task: ≤ 3 model calls, ≤ 8 tool calls, ≤ 130 s. Per run: ≤ 6 tasks. |
-| Output | `ValidationArtifact` from Exercise 08 (`Decision` per candidate), plus `related_observations`. |
+| Output | `VerificationArtifact`: Exercise 08's `Decision` rules (one per candidate), plus `related_observations`. |
 
 The `Decision` contract is reused unchanged: a settled decision must cite evidence, a `supported` decision cites the candidate location and has no unresolved assumptions, an `unresolved` decision names what is unknown.
 
@@ -156,7 +144,7 @@ The `Decision` contract is reused unchanged: a settled decision must cite eviden
 
 Supported = (2) client-controlled and (3) no effective restriction and (4) stored where it can be retrieved, each with a cited line. Anything weaker is `unresolved` with the missing evidence named.
 
-**Python checks:** schema; exactly one decision per candidate ID in the task; every citation covered by a read **in this task** (independent re-read); supported decisions cite the candidate location.
+**Python checks:** schema; exactly one decision per candidate ID in the task; every citation covered by a read **in this task** (independent re-read). The prompt asks supported decisions to cite the candidate location, but Python does not check it yet.
 
 ### 5.4 Stage 4 · Reporting (model, no tools)
 

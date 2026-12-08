@@ -12,12 +12,9 @@ Black Hat AI enhanced appsec training final project: an agentic SAST workflow th
 
 ## Workflow
 
-```
-1. Discovery  ──▶  2. Semgrep scan  ──▶  3. Verification  ──▶  4. Reporting
-   DeepAgents         deterministic         DeepAgents, one        model + security-report
-   (read-only repo)   semgrep-upload-scan   task per entry point   skill; Python checks
-                      skill
-```
+![Workflow pipeline: discovery, Semgrep scan, verification and reporting, with the contract each stage hands on and the Python check that guards it](docs/diagrams/pipeline.svg)
+
+Blue stages use a model; the green stage is deterministic. Every limit shown is enforced in Python. What an agent can and cannot reach is in the [safety boundary diagram](docs/diagrams/boundary.svg). Diagram sources and the export script are in [`docs/diagrams/`](docs/diagrams/).
 
 1. **Discovery.** A DeepAgents agent explores the VTM source through a read-only backend and maps every route that leads to upload handling, with the full URL path, the view, the storage helpers and the relevant settings.
 2. **Semgrep scan.** Python runs the upload rules from the [`semgrep-upload-scan`](skills/semgrep-upload-scan/SKILL.md) skill on the files stage 1 reported (handler and route files, the modules of the view, storage helpers and forms, and the settings files) and joins each finding to the entry point it belongs to. Route mapping is discovery's job; anything discovery does not report is not scanned. The verification agent can call the same scanner as the `scan_uploads` tool.
