@@ -54,9 +54,7 @@ class PipelineDiagramTests(unittest.TestCase):
             with self.subTest(stage=name):
                 for skill in settings.skills:
                     self.assertIn(skill, box)
-                if set(settings.tools) == set(FILE_TOOLS):
-                    self.assertIn(", ".join(FILE_TOOLS), box)
-                for tool in set(settings.tools) - set(FILE_TOOLS):
+                for tool in settings.tools:
                     self.assertIn(tool, box)
 
     def test_scan_numbers_match_the_skill(self):

@@ -47,7 +47,7 @@ STAGES = {
                           skills=("semgrep-upload-scan",)),
     "verification": StageSettings(
         limits=StageLimits(model_calls=3, tool_calls=8, seconds=130),
-        tools=FILE_TOOLS + ("scan_uploads",),
+        tools=("read_file", "glob", "grep", "scan_uploads"),  # no ls: the task names every file and line
         skills=("file-upload-review", "semgrep-upload-scan", "django-security"),
         prompt="verification.md",
     ),

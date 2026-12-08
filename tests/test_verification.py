@@ -71,6 +71,18 @@ class ValidateTests(unittest.TestCase):
         self.assertEqual(c1.evidence[0].start_line, 1)          # what it read is kept
         self.assertEqual(record["downgraded"], ["C-1"])
 
+    def test_candidate_outside_the_view_must_also_cite_the_view(self):
+        view = [("app/views.py", 1, 5)]                       # C-1 (line 6) and C-2 (line 7) are outside it
+        record = {}
+        result = verification.validate(artifact(decision("C-1", "supported", 6),        # sink only
+                                                decision("C-2", "supported", 4, 7)),    # view line + sink
+                                       self.candidates, record, view)
+        self.assertEqual([d.outcome for d in result.decisions], ["unresolved", "supported"])
+        self.assertIn("entry point's view", result.decisions[0].unresolved_assumptions[0])
+        inside = verification.validate(artifact(decision("C-1", "supported", 6), decision("C-2", "rejected", 7)),
+                                       self.candidates, {}, [("app/views.py", 1, 9)])   # candidate in the view
+        self.assertEqual(inside.decisions[0].outcome, "supported")
+
     def test_location_in_another_file_does_not_count(self):
         result = verification.validate(artifact(decision("C-1", "supported", 6, file="app/urls.py"),
                                                 decision("C-2", "rejected", 7)), self.candidates, {})

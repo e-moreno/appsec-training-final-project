@@ -34,8 +34,10 @@ For each candidate return exactly one decision:
 
 - **supported**: the source you read shows every part of the CWE's row above. The evidence must include
   the candidate's own location and, for each part, the line that shows it (where the client input enters,
-  the missing or ineffective control, the sink). A supported decision that does not cite the candidate
-  location is turned into unresolved by Python.
+  the missing or ineffective control, the sink). Python turns supported into unresolved if it does not
+  cite the candidate location or, when the candidate is outside the entry point's view, a line in that
+  view. Example: a path join in a helper needs both the helper line and the view line that passes the
+  client's file name to it.
 - **rejected**: the source you read shows an effective control, that the input is not client-controlled,
   or that the code is not reachable from a request. Cite the line that shows it.
 - **unresolved**: you could not read what you need to decide; list what is missing in
@@ -55,6 +57,7 @@ Issues you notice that are outside the five CWEs above (for example SQL injectio
   leading slash. Each turn tells you how many tool calls are left, and your last turn has no tools.
 - **Read in parallel**: request the view, the helpers and the form or settings you need in the same turn.
   Never request more calls in one turn than you have left: none of them would run.
+- The task names every file and line you need: start reading at once. Do not read the same lines twice.
 - `read_file` returns 100 lines unless you pass `limit`. Use the candidate and entry-point line numbers
   with `offset` and `limit`; read a short file whole in one call.
 - `scan_uploads` re-runs the rules on files you choose. Use it only if you need a lead; its findings are
