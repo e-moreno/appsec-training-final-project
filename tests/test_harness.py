@@ -6,6 +6,10 @@ from dataclasses import replace
 from tests.helpers import ScriptedModel, fake_repo, inventory, reply, tool_calls
 from workflow.config import STAGES, StageLimits
 from workflow.contracts import UploadInventory
+import shutil
+import tempfile
+from pathlib import Path
+
 from workflow.harness import run_agent_stage
 
 DISCOVERY = STAGES["discovery"]
@@ -20,6 +24,31 @@ def run(responses, settings=DISCOVERY):
 
 
 class HarnessTests(unittest.TestCase):
+    def test_files_that_list_the_answers_are_hidden_from_every_file_tool(self):
+        repo = fake_repo()
+        (repo / "AGENTS.md").write_text("| Command injection | misc.py | ANSWER |\n")
+        (repo / "mcp_server").mkdir()
+        (repo / "mcp_server" / "expected_verdicts.json").write_text('{"ANSWER": true}\n')
+        (repo / "mcp_server" / "server.py").write_text("# kept\n")
+        before = set(Path(tempfile.gettempdir()).glob("workflow-source-*"))
+        model = ScriptedModel(responses=[
+            tool_calls(("ls", {"path": "/"}), ("ls", {"path": "/mcp_server"}),
+                       ("read_file", {"file_path": "/AGENTS.md"}), ("grep", {"pattern": "ANSWER"}),
+                       ("glob", {"pattern": "**/*.json"})),
+            reply(inventory(cite_line=5)),
+        ])
+        run_agent_stage("discovery", DISCOVERY, UploadInventory, model=model, repo_dir=repo, payload=PAYLOAD)
+        results = {m.tool_call_id: str(m.content) for m in model.seen[-1] if m.type == "tool"}
+        self.assertNotIn("AGENTS.md", results["call-0"])                 # ls /
+        self.assertIn("manage.py", results["call-0"])                    # the rest is still visible
+        self.assertEqual(results["call-1"], "['/mcp_server/server.py']")  # ls /mcp_server
+        self.assertIn("not found", results["call-2"])                    # read_file /AGENTS.md
+        self.assertEqual(results["call-3"], "No matches found")           # grep ANSWER
+        self.assertEqual(results["call-4"], "No files found")             # glob **/*.json
+        self.assertTrue((repo / "AGENTS.md").is_file())  # the target itself is untouched
+        self.assertEqual(set(Path(tempfile.gettempdir()).glob("workflow-source-*")), before)  # copy removed
+        shutil.rmtree(repo)
+
     def test_read_then_valid_answer_completes_and_records_the_read(self):
         artifact, record, model = run([
             tool_calls(("read_file", {"file_path": "/app/views.py"})),

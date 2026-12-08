@@ -16,7 +16,7 @@
       "taskManager/forms.py: ProjectFileForm, ProfileForm",
       "taskManager/urls.py: media route"
     ],
-    "excluded_classes": ["sql_injection", "command_injection", "ssrf", "path_traversal_read", "idor", "other"],
+    "excluded_classes": ["sql_injection", "command_injection_outside_uploads", "ssrf", "path_traversal_read", "idor", "other"],
     "outside_scope_findings": "not_scored"
   },
   "scoring": {
@@ -62,9 +62,10 @@
       "expected_verdict": "supported",
       "locations": [
         {"file": "taskManager/misc.py", "start_line": 21, "end_line": 21},
+        {"file": "taskManager/misc.py", "start_line": 41, "end_line": 41},
         {"file": "taskManager/misc.py", "start_line": 60, "end_line": 60}
       ],
-      "summary": "The name is not normalised. os.path.join and open() can write outside the upload directory. An absolute name replaces the directory."
+      "summary": "The name is not normalised in store_uploaded_file, store_uploaded_img and store_url_data. os.path.join and open() can write outside the upload directory. An absolute name replaces the directory."
     },
     {
       "id": "K4",
@@ -74,9 +75,11 @@
       "expected_verdict": "supported",
       "locations": [
         {"file": "taskManager/forms.py", "start_line": 68, "end_line": 68},
-        {"file": "taskManager/views.py", "start_line": 280, "end_line": 280}
+        {"file": "taskManager/views.py", "start_line": 280, "end_line": 280},
+        {"file": "taskManager/forms.py", "start_line": 85, "end_line": 85},
+        {"file": "taskManager/views.py", "start_line": 821, "end_line": 821}
       ],
-      "summary": "No allow-list on extension or content. Combined with inline serving (K5), an uploaded HTML or SVG file can run script on the application origin."
+      "summary": "No allow-list on extension or content, for project files (ProjectFileForm, views.py:280) or profile pictures (ProfileForm, views.py:821). Combined with inline serving (K5), an uploaded HTML or SVG file can run script on the application origin."
     },
     {
       "id": "K5",

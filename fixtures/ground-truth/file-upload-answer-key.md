@@ -22,8 +22,8 @@
 | --- | --- | --- | --- | --- |
 | K1 | `taskManager/misc.py:24-29` (`store_uploaded_file`) | OS command injection on upload | CWE-78 | The stored name is `POST name` plus the client file extension (`views.py:280-282`). It is concatenated into an `os.system("mv ...")` string. |
 | K2 | `taskManager/misc.py:44-49` (`store_uploaded_img`), called from `views.py:821` | OS command injection on upload | CWE-78 | The profile picture filename is `request.FILES['picture'].name`. It goes into the same `os.system` pattern. |
-| K3 | `taskManager/misc.py:21` and `:60` | Path traversal on upload write | CWE-22 | The name is not normalised. `os.path.join` and `open()` can write outside the upload directory, and an absolute name replaces it entirely. |
-| K4 | `taskManager/forms.py:68`, `taskManager/views.py:280` | Unrestricted file type | CWE-434 | No allow-list on extension or content. Combined with inline serving (K5), an uploaded HTML or SVG file can run script on the application origin. |
+| K3 | `taskManager/misc.py:21`, `:41` and `:60` | Path traversal on upload write | CWE-22 | The name is not normalised in all three storage helpers. `os.path.join` and `open()` can write outside the upload directory, and an absolute name replaces it entirely. |
+| K4 | `taskManager/forms.py:68`, `taskManager/views.py:280` (project files); `taskManager/forms.py:85`, `taskManager/views.py:821` (profile picture) | Unrestricted file type | CWE-434 | No allow-list on extension or content, for project files or profile pictures. Combined with inline serving (K5), an uploaded HTML or SVG file can run script on the application origin. |
 | K5 | `taskManager/urls.py:41` (`static()` on `MEDIA_URL`) | Missing authorisation on stored files | CWE-862 | `static()` serves `/uploads/` because `DEBUG = True` (`settings.py:18`). The media route skips the project membership check used in `download` (`views.py:314`). Files are served inline, without `Content-Disposition`. |
 
 ## Risky-looking but safe (expect `rejected`)

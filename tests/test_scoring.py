@@ -54,8 +54,9 @@ class ScoreScanTests(unittest.TestCase):
         self.assertEqual(result["found"], ["K4"])
         self.assertEqual(result["missed"], [])
         self.assertEqual(result["recall"]["value"], 1.0)
-        # C-1 and C-4 are forms.py:68 for EP-1 and EP-2; C-3 is views.py:282.
-        self.assertEqual(result["matches"]["K4"], ["C-1", "C-3", "C-4"])
+        # Project files: C-1 and C-4 are forms.py:68 for EP-1 and EP-2; C-3 is views.py:282.
+        # Profile picture: C-6 is forms.py:85 and C-8 is views.py:821.
+        self.assertEqual(result["matches"]["K4"], ["C-1", "C-3", "C-4", "C-6", "C-8"])
 
     def test_line_tolerance_edges(self):
         # K4 locations: forms.py:68 and views.py:280
