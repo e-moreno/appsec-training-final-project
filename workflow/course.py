@@ -9,7 +9,11 @@ import sys
 from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
-NEXTGEN_DIR = Path(os.getenv("NEXTGEN_DIR", PROJECT_DIR.parent / "nextgen")).resolve()
+DEFAULT_NEXTGEN_DIR = (
+    PROJECT_DIR.parent if (PROJECT_DIR.parent / "scripts" / "course_chat.py").is_file()
+    else PROJECT_DIR.parent / "nextgen"
+)
+NEXTGEN_DIR = Path(os.getenv("NEXTGEN_DIR", DEFAULT_NEXTGEN_DIR)).resolve()
 SCRIPTS = NEXTGEN_DIR / "scripts"
 
 if not (SCRIPTS / "course_chat.py").is_file():
@@ -17,7 +21,8 @@ if not (SCRIPTS / "course_chat.py").is_file():
         f"Course repository not found at {NEXTGEN_DIR}. Clone it next to this repository or set NEXTGEN_DIR."
     )
 
-for folder in (SCRIPTS, SCRIPTS / "exercise-00a", SCRIPTS / "exercise-08", SCRIPTS / "exercise-01a"):
+for folder in (SCRIPTS, SCRIPTS / "exercise-00a", SCRIPTS / "exercise-08",
+               SCRIPTS / "exercise-01a", SCRIPTS / "exercise-04a"):
     if str(folder) not in sys.path:
         sys.path.insert(0, str(folder))
 

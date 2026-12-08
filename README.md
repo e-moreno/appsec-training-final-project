@@ -1,5 +1,23 @@
 # appsec-training-final-project
 
+## Authorization workflow (additional project track)
+
+The VTM broken-object-authorization project is available alongside the original
+file-upload workflow. **See [docs/AUTHORIZATION.md](docs/AUTHORIZATION.md)** for
+its architecture, answer key, offline demonstration, live local-model mode,
+and report interpretation.
+
+```console
+python -m workflow.authorization --repo ../vtm --output-dir ../scripts/exercise-00a/results/capstone-vtm-structured
+python -m unittest tests.test_authorization -v
+```
+
+These example paths assume this project is nested inside the course checkout.
+Use explicit paths in a sibling-checkout layout. Open **`assessment.md`** in the
+output directory first. Default results are labelled scripted; they are not
+measured LLM accuracy. The command `python -m workflow.run_workflow` below still
+runs the original upload workflow unchanged.
+
 Black Hat AI enhanced appsec training final project: an agentic SAST workflow that finds **unrestricted file upload** vulnerabilities (CWE-434) in a Django application.
 
 | | |
@@ -14,7 +32,7 @@ Black Hat AI enhanced appsec training final project: an agentic SAST workflow th
 
 ```
 1. Discovery  ──▶  2. Semgrep scan  ──▶  3. Verification  ──▶  4. Reporting
-   DeepAgents         deterministic         DeepAgents, one        model + security-report
+   DeepAgents         deterministic         DeepAgents, one        reporting DeepAgent
    (read-only repo)   semgrep-upload-scan   task per entry point   skill; Python checks
                       skill
 ```
@@ -22,7 +40,11 @@ Black Hat AI enhanced appsec training final project: an agentic SAST workflow th
 1. **Discovery.** A DeepAgents agent explores the VTM source through a read-only backend and maps every route that leads to upload handling, with the full URL path, the view, the storage helpers and the relevant settings.
 2. **Semgrep scan.** Python runs the upload rules from the [`semgrep-upload-scan`](skills/semgrep-upload-scan/SKILL.md) skill on the files stage 1 reported (handler and route files, the modules of the view, storage helpers and forms, and the settings files) and joins each finding to the entry point it belongs to. Route mapping is discovery's job; anything discovery does not report is not scanned. The verification agent can call the same scanner as the `scan_uploads` tool.
 3. **Verification.** A bounded DeepAgents task per entry point re-reads the code and decides each candidate: `supported`, `rejected` or `unresolved`, citing only lines it read itself.
-4. **Reporting.** A model with the course `security-report` skill writes the findings; Python checks that every reported finding maps to a supported decision.
+4. **Reporting.** A bounded agent uses the local `verified-security-report` skill
+   and read-only `get_verified_decisions` tool, then writes the report. Python
+   checks complete supported-decision coverage and evidence provenance.
+   **See [docs/REPORTING.md](docs/REPORTING.md)** for this stage's skill, prompt,
+   agent, tool, output sections, and tests.
 
 The full design, including stage contracts, limits, the custom `scan_uploads` tool, security boundaries, the answer key and the evaluation plan, is in [docs/WORKFLOW_DESIGN.md](docs/WORKFLOW_DESIGN.md).
 
@@ -35,7 +57,7 @@ Each stage is a separate module with the same interface, so stages can be built 
 | 1. Discovery | [`workflow/stages/discovery.py`](workflow/stages/discovery.py) | [`prompts/discovery.md`](prompts/discovery.md), [`skills/upload-discovery-sweep/`](skills/upload-discovery-sweep/SKILL.md) (recall check) | TBD | From-scratch discovery prompt (sweep, route review, forward and backward tracing); Semgrep recall cross-check; tests. Not yet run against a real model |
 | 2. Semgrep scan | [`workflow/stages/scan.py`](workflow/stages/scan.py), [`workflow/tools.py`](workflow/tools.py) | [`skills/semgrep-upload-scan/`](skills/semgrep-upload-scan/SKILL.md) | e-moreno | Done: rules, lenient inventory parsing, scan, attribution, `scan_uploads` tool, tests |
 | 3. Verification | [`workflow/stages/verification.py`](workflow/stages/verification.py) | [`prompts/verification.md`](prompts/verification.md), [`skills/file-upload-review/`](skills/file-upload-review/SKILL.md) | TBD | Baseline prompt; skill is a draft |
-| 4. Reporting | [`workflow/stages/reporting.py`](workflow/stages/reporting.py) | [`prompts/reporting.md`](prompts/reporting.md), course `security-report` skill | TBD | Baseline prompt; Python checks and fallback report done |
+| 4. Reporting | [`workflow/stages/reporting.py`](workflow/stages/reporting.py), [`workflow/reporting_agent.py`](workflow/reporting_agent.py) | [`prompts/reporting.md`](prompts/reporting.md), [`verified-security-report`](skills/verified-security-report/SKILL.md) | TBD | Bounded report agent, decision snapshot tool, coverage checks, detailed Markdown and explicit fallback |
 | Shared harness | [`workflow/harness.py`](workflow/harness.py), [`workflow/contracts.py`](workflow/contracts.py), [`workflow/run_workflow.py`](workflow/run_workflow.py) | | all | Done and tested |
 
 **Working rules**
@@ -50,8 +72,10 @@ Each stage is a separate module with the same interface, so stages can be built 
 
 ```
 docs/
+  AUTHORIZATION.md                  Additional authorization track and report guide
   WORKFLOW_DESIGN.md                 Workflow design and evaluation plan
 workflow/
+  authorization.py                  Authorization baseline, verification, and reporting CLI
   run_workflow.py                    Orchestrator and CLI (stop rules, run record)
   harness.py                         Bounded DeepAgents stage: budgets, tool policy, output and citation checks
   contracts.py                       Stage handoff formats (Pydantic)
@@ -60,6 +84,7 @@ workflow/
   tools.py                           Loads the semgrep-upload-scan skill; scan_uploads tool for verification
   stages/                            discovery.py, scan.py, verification.py, reporting.py
 prompts/                             One instruction file per model stage
+  authorization.json                 Separate authorization context/analysis/validation prompts
 skills/
   semgrep-upload-scan/               Stage 2 skill: every Semgrep call goes through it
     SKILL.md                         When and how to use it; what each rule finds; blind spots
@@ -69,9 +94,11 @@ skills/
   upload-discovery-sweep/            Stage 1 recall check: 11 site-finding rules over the whole repo,
                                      compared with a discovery inventory (never shown to the agent)
 fixtures/
+  ground-truth/authorization.json     Pinned authorization key: three positive cases and safe control
   sample_inventory.json              Hand-checked discovery output for VTM
   sample_candidates.json             Stage 2 output for that inventory
 tests/                               Offline tests with a scripted model; live Semgrep tests on VTM
+  test_authorization.py               Authorization tools, scoring, reporting, DeepAgents handoffs
 ```
 
 ## Setup
