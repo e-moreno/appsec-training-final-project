@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "stage": "verification",
-  "description": "Expected verdicts for stage 3 (verification), scoped to CWE-434. Derived from file-upload-answer-key.md. A candidate matches an entry when it is in the same file within 3 lines of the entry location.",
+  "description": "Expected verdicts for stage 3 (verification), scoped to CWE-434. A candidate matches an entry when it is in the same file within 3 lines of the entry location.",
   "target": {
     "application": "Vulnerable Task Manager",
     "commit": "3bafac5"

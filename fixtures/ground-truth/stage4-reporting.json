@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "stage": "reporting",
-  "description": "Expected report content for stage 4 (reporting), scoped to CWE-434. Scored on the findings in report.json, matched to the answer key by CWE and evidence location.",
+  "description": "Expected report content for stage 4 (reporting), scoped to CWE-434. Scored on the findings in report.json, matched by CWE and evidence location.",
   "target": {
     "application": "Vulnerable Task Manager",
     "commit": "3bafac5"

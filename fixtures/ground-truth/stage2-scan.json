@@ -1,8 +1,7 @@
 {
   "schema_version": 1,
   "stage": "scan",
-  "description": "Expected Semgrep candidates for stage 2 (scan), scoped to CWE-434. Derived from file-upload-answer-key.md. Scored on recall: a scored entry counts as found when a candidate is in the same file within 3 lines of one of its locations.",
-  "derived_from": "fixtures/ground-truth/file-upload-answer-key.md and file-upload-ground-truth.json (source key, kept for reference)",
+  "description": "Expected Semgrep candidates for stage 2 (scan), scoped to CWE-434. Scored on recall: a scored entry counts as found when a candidate is in the same file within 3 lines of one of its locations.",
   "target": {
     "application": "Vulnerable Task Manager",
     "commit": "3bafac5"
