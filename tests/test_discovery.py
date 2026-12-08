@@ -9,6 +9,7 @@ import json
 import shutil
 import unittest
 import unittest.mock
+from dataclasses import replace
 from pathlib import Path
 
 import tests.helpers  # noqa: F401  (course on sys.path)
@@ -58,13 +59,20 @@ class PromptTests(unittest.TestCase):
             reply(inventory(cite_line=5)),
         ])
         ctx = RunContext(settings=RunSettings(vtm_dir=fake_repo()), model=model)
-        with unittest.mock.patch.object(discovery, "run_agent_stage", capture):
+        scoped = replace(discovery.SETTINGS, source_paths=("app",))  # the fake target has no taskManager/
+        with unittest.mock.patch.object(discovery, "run_agent_stage", capture), \
+                unittest.mock.patch.object(discovery, "SETTINGS", scoped):
             artifact, record = discovery.run(ctx)
         self.assertEqual(record["status"], "complete", record)
+        self.assertEqual(sent["scope"], ["app/"])
         limits = STAGES["discovery"].limits
         self.assertEqual((sent["budget"]["tool_calls"], sent["budget"]["model_turns"]),
                          (limits.tool_calls, limits.model_calls))
         self.assertEqual(sent["root_urlconf"], ctx.settings.root_urlconf)
+
+    def test_discovery_sees_only_taskmanager(self):
+        self.assertEqual(STAGES["discovery"].source_paths, ("taskManager",))
+        self.assertTrue(all(not s.source_paths for name, s in STAGES.items() if name != "discovery"))
 
 
 class RecallCheckTests(unittest.TestCase):

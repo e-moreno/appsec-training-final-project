@@ -25,6 +25,9 @@ class StageSettings:
     # Skill names: course skills (workflow/course.py) or folders in this repo's skills/.
     skills: tuple[str, ...] = ()
     prompt: str | None = None  # file in prompts/
+    # Folders of the target the agent can see, relative to its root. Empty means the whole target.
+    # Enforced by the harness: only these are copied into the agent's read-only mount.
+    source_paths: tuple[str, ...] = ()
 
 
 FILE_TOOLS = ("ls", "read_file", "glob", "grep")
@@ -37,6 +40,7 @@ STAGES = {
         tools=FILE_TOOLS,
         skills=("application-discovery", "django-security"),
         prompt="discovery.md",
+        source_paths=("taskManager",),  # the assessed app; chatbot/ and mcp_server/ are out of scope
     ),
     # Stage 2 is deterministic. Its limits apply to the scan_uploads tool, not to a model.
     "scan": StageSettings(limits=StageLimits(model_calls=0, tool_calls=2, seconds=120),

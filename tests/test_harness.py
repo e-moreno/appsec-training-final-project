@@ -12,7 +12,8 @@ from pathlib import Path
 
 from workflow.harness import run_agent_stage
 
-DISCOVERY = STAGES["discovery"]
+# The fake target has no taskManager/, so harness tests see the whole fake repository.
+DISCOVERY = replace(STAGES["discovery"], source_paths=())
 PAYLOAD = {"assignment": "test"}
 
 
@@ -48,6 +49,34 @@ class HarnessTests(unittest.TestCase):
         self.assertTrue((repo / "AGENTS.md").is_file())  # the target itself is untouched
         self.assertEqual(set(Path(tempfile.gettempdir()).glob("workflow-source-*")), before)  # copy removed
         shutil.rmtree(repo)
+
+    def test_source_paths_limit_what_every_file_tool_sees(self):
+        repo = fake_repo()
+        (repo / "other").mkdir()
+        (repo / "other" / "tools.py").write_text("requests.get(url)  # FILES\n")
+        scoped = replace(DISCOVERY, source_paths=("app",))
+        model = ScriptedModel(responses=[
+            tool_calls(("ls", {"path": "/"}), ("read_file", {"file_path": "/other/tools.py"}),
+                       ("read_file", {"file_path": "/manage.py"}), ("grep", {"pattern": "FILES"}),
+                       ("read_file", {"file_path": "/app/views.py"})),
+            reply(inventory(cite_line=5)),
+        ])
+        artifact, record = run_agent_stage("discovery", scoped, UploadInventory, model=model,
+                                           repo_dir=repo, payload=PAYLOAD)
+        results = {m.tool_call_id: str(m.content) for m in model.seen[-1] if m.type == "tool"}
+        self.assertEqual(results["call-0"], "['/app/', '/scratch/', '/skills/']")  # scope + harness mounts
+        self.assertIn("not found", results["call-1"])                     # outside the scope
+        self.assertIn("not found", results["call-2"])                     # repo root files too
+        self.assertNotIn("other/", results["call-3"])                     # grep sees only the scope
+        self.assertEqual(record["status"], "complete", record)            # paths stay repo-relative
+        self.assertEqual(artifact.entry_points[0].handler_evidence[0].file, "app/views.py")
+        shutil.rmtree(repo)
+
+    def test_missing_source_path_fails_before_any_model_call(self):
+        for bad in ("nope", "../outside", "."):
+            _, record, model = run([reply(inventory())], settings=replace(DISCOVERY, source_paths=(bad,)))
+            self.assertEqual((record["error"], record["details"]), ("empty_scope", {"source_path": bad}), bad)
+            self.assertEqual(record["model_invocations"], 0)
 
     def test_read_then_valid_answer_completes_and_records_the_read(self):
         artifact, record, model = run([

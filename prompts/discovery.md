@@ -42,8 +42,10 @@ An upload is a chain, not a single line:
 
 ## Tools and budget
 
-- The repository is mounted read-only at `/`. The task gives the root URLconf and your budget (tool calls
-  and model turns), and each turn tells you how many calls are left. Your last turn has no tools, so
+- The repository is mounted read-only at `/`. Only the folders in the task's `scope` are mounted; the
+  rest of the repository is out of scope, so do not record it as missing or unchecked. The task also
+  gives the root URLconf and your budget (tool calls and model turns), and each turn tells you how many
+  calls are left. Your last turn has no tools, so
   gather all evidence before it.
 - **Issue several tool calls in the same turn**; turns are scarcer than calls. Read related files together.
   Keep count: **never request more calls in one turn than you have left.** If you do, none of that turn's

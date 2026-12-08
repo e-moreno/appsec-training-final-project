@@ -26,6 +26,7 @@ def run(ctx: RunContext):
         "assignment": "Find every place a file, file content or filename enters this Django application, "
                       "and trace each to storage and serving.",
         "repository_root": "/",
+        "scope": [f"{name}/" for name in SETTINGS.source_paths] or ["the whole repository"],
         "root_urlconf": ctx.settings.root_urlconf,
         "budget": {
             "tool_calls": SETTINGS.limits.tool_calls,

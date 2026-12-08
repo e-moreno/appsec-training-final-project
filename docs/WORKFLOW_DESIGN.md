@@ -59,7 +59,7 @@ These came from debugging the Exercise 08 runs and are written into every stage 
 | | |
 | --- | --- |
 | Job | Map every route that leads to upload handling, with the full path, the view, the storage helpers it calls, and the relevant settings. |
-| Agent | `create_deep_agent` with the `sast_scope` read-only backend rooted at the VTM checkout, tools `ls`, `read_file`, `glob`, `grep`; skills `application-discovery` and `django-security` mounted at `/skills/`. |
+| Agent | `create_deep_agent` with the `sast_scope` read-only backend rooted at a copy of the VTM checkout that holds only `taskManager/` (`source_paths` in `config.py`; `chatbot/` and `mcp_server/` are out of scope), tools `ls`, `read_file`, `glob`, `grep`; skills `application-discovery` and `django-security` mounted at `/skills/`. |
 | Input | Task text, the repository root and `ROOT_URLCONF`. No pre-selected files: the agent explores the application itself (a project requirement). |
 | Limits (Python) | ≤ 8 model calls, ≤ 30 tool calls, ≤ 420 s (raised from 6 / 16 / 180 s after the first real run ran out of tool calls before reading the views). The harness tells the model its remaining budget each turn. A turn that asks for more calls than remain runs none of them; the model gets one answer turn without tools, and the record sets `budget_overrun` (counted in metrics). |
 | Output | `UploadInventory` |

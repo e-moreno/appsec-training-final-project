@@ -43,7 +43,7 @@ Rule ids are stable: add new rules instead of renaming. Every rule has a `ruleid
 ```console
 semgrep --test --metrics=off skills/upload-discovery-sweep/rules/          # 11/11
 python skills/upload-discovery-sweep/scripts/sweep.py --repo ../vtm         # all sites, JSON on stdout
-python skills/upload-discovery-sweep/scripts/sweep.py --repo ../vtm \
+python skills/upload-discovery-sweep/scripts/sweep.py --repo vtm --scope taskManager \
     --inventory <run>/inventory.json --out sweep.json                       # recall check
 python skills/upload-discovery-sweep/scripts/sweep.py --repo ../vtm \
     --baseline sweep_baseline.json --fail-on-new                            # CI gate on new sites
@@ -62,9 +62,10 @@ The check covers only Python hits in the `entry` and `indirect` groups. A hit co
   they post to is an entry point. A multipart form with no file input is a decoy and should appear as
   `ruled out:`.
 
-On VTM with [`fixtures/sample_inventory.json`](../../fixtures/sample_inventory.json): 10/11 accounted for.
-The unaccounted hit is the MCP tool's URL fetch (`mcp_server/tools.py`), which is outside the URLconf and
-should appear as `outside URLconf:`.
+Use `--scope` to match the discovery stage's `source_paths` (`taskManager`), or the check counts sites
+the agent could never see. On VTM with `--scope taskManager` and
+[`fixtures/sample_inventory.json`](../../fixtures/sample_inventory.json): 10/10 accounted for. Without
+`--scope`: 10/11, the extra hit being the MCP tool's URL fetch in `mcp_server/`.
 
 ## Blind spots
 

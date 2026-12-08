@@ -144,7 +144,7 @@ Each run writes `<output dir>/<run id>/`:
 ## Tests
 
 ```console
-python -m unittest discover -s tests -t .                       # 60 tests, no API calls
+python -m unittest discover -s tests -t .                       # 75 tests, no API calls
 semgrep --test --metrics=off skills/semgrep-upload-scan/rules/   # rules: 8/8
 semgrep --test --metrics=off skills/upload-discovery-sweep/rules/   # discovery rules: 11/11
 python skills/semgrep-upload-scan/scripts/scan_uploads.py --test # same, through the skill

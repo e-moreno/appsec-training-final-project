@@ -4,7 +4,7 @@
 Not a stage and not an agent tool: the discovery agent works from scratch and never sees this output.
 
   python skills/upload-discovery-sweep/scripts/sweep.py --repo ../vtm
-  python skills/upload-discovery-sweep/scripts/sweep.py --repo ../vtm --inventory <run>/inventory.json
+  python skills/upload-discovery-sweep/scripts/sweep.py --repo vtm --scope taskManager --inventory <run>/inventory.json
   python skills/upload-discovery-sweep/scripts/sweep.py --repo ../vtm --baseline sweep_baseline.json --fail-on-new
 
 With --inventory, every entry/indirect hit is checked against the inventory: a hit is accounted for when
@@ -52,12 +52,17 @@ def test_rules():
     return result.returncode == 0, (result.stdout + result.stderr).strip()
 
 
-def scan(repo: Path, extra_exclude=()):
+def scan(repo: Path, extra_exclude=(), scope=()):
     """Semgrep honours .gitignore and .semgrepignore, but still scans untracked files that are not ignored."""
     command = [semgrep(), "scan", "--config", str(RULES), "--metrics=off", "--json", "--quiet"]
     for pattern in (*EXCLUDE, *extra_exclude):
         command += ["--exclude", pattern]
-    result = subprocess.run(command + ["."], cwd=repo, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+    targets = list(scope) or ["."]
+    for target in targets:  # same rule as the harness: folders inside the target only
+        path = (repo / target).resolve()
+        if not path.is_relative_to(repo.resolve()) or not path.is_dir():
+            raise SystemExit(f"--scope {target!r} is not a folder inside {repo}")
+    result = subprocess.run(command + targets, cwd=repo, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
     try:
         return json.loads(result.stdout)
     except json.JSONDecodeError as exc:
@@ -155,6 +160,9 @@ def main(argv=None):
     parser.add_argument("--fail-on-new", action="store_true")
     parser.add_argument("--fail-on-unaccounted", action="store_true")
     parser.add_argument("--exclude", action="append", default=[], help="extra path pattern to skip (repeatable)")
+    parser.add_argument("--scope", action="append", default=[],
+                        help="folder to sweep, relative to --repo (repeatable; default: whole repo). "
+                             "Match the discovery stage's source_paths, e.g. --scope taskManager")
     parser.add_argument("--skip-rule-tests", action="store_true")
     args = parser.parse_args(argv)
     repo = args.repo.resolve()
@@ -165,7 +173,7 @@ def main(argv=None):
             print(output, file=sys.stderr)
             return 2
 
-    raw = scan(repo, args.exclude)
+    raw = scan(repo, args.exclude, args.scope)
     if raw.get("errors"):  # a file Semgrep could not parse is a blind spot: never pass silently
         for error in raw["errors"]:
             print(f"semgrep error: {error.get('message', error)}", file=sys.stderr)
