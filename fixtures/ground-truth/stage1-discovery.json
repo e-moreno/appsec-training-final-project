@@ -1,0 +1,969 @@
+{
+  "schema_version": 1,
+  "stage": "discovery_and_mapping",
+  "description": "Entry point inventory for the VTM SAST workflow, derived from the URL configuration with the ast module. Safe decoys are checked against the source.",
+  "target": {
+    "application": "Vulnerable Task Manager",
+    "path": "scripts/exercise-08/repo",
+    "commit": "3bafac5",
+    "settings": {
+      "DEBUG": true,
+      "ALLOWED_HOSTS": [
+        "*"
+      ]
+    }
+  },
+  "scope": {
+    "in_scope": "Every HTTP entry point registered by the root URL configuration and the first-party includes (taskManager, chatbot, and the DRF router).",
+    "expanded_includes": [
+      "taskManager/taskManager_urls.py",
+      "chatbot/urls.py",
+      "DRF router registrations in taskManager/urls.py"
+    ],
+    "listed_as_single_entry": [
+      "admin",
+      "health_check",
+      "rest_framework.urls",
+      "drf-spectacular views",
+      "rest_framework.authtoken view"
+    ],
+    "out_of_scope": "Vulnerability findings, control assessment, and authorisation decisions. Those belong to later stages. The MCP server (mcp_server/, /mcp route) is excluded from all ground truths by decision."
+  },
+  "scoring": {
+    "match_on": [
+      "route",
+      "handler"
+    ],
+    "route_normalisation": "Strip the leading ^ and trailing $ and show named groups as {name}. Compare with the router prefix included.",
+    "known_expected": "listed",
+    "safe_expected": "not_listed",
+    "unmatched_known": "miss",
+    "listed_safe": "false_entry_point",
+    "ambiguous": "not_scored"
+  },
+  "known": [
+    {
+      "id": "E01",
+      "route": "/",
+      "route_regex": "^$",
+      "handler": "index",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 27,
+        "end_line": 27
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 566
+      }
+    },
+    {
+      "id": "E02",
+      "route": "/admin/",
+      "route_regex": "^admin/",
+      "handler": "admin.site.urls",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 29,
+        "end_line": 29
+      },
+      "handler_location": null,
+      "notes": "Django admin, listed as one entry point."
+    },
+    {
+      "id": "E03",
+      "route": "/ht/",
+      "route_regex": "^ht/",
+      "handler": "include('health_check.urls')",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 30,
+        "end_line": 30
+      },
+      "handler_location": null,
+      "notes": "Third-party or admin include, listed as one entry point."
+    },
+    {
+      "id": "E04",
+      "route": "/api-auth/",
+      "route_regex": "^api-auth/",
+      "handler": "include('rest_framework.urls', namespace='rest_framework')",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 32,
+        "end_line": 32
+      },
+      "handler_location": null,
+      "notes": "Third-party or admin include, listed as one entry point."
+    },
+    {
+      "id": "E05",
+      "route": "/api-token/",
+      "route_regex": "^api-token/",
+      "handler": "rest_framework.authtoken.views.obtain_auth_token",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 33,
+        "end_line": 33
+      },
+      "handler_location": null,
+      "notes": "Library view."
+    },
+    {
+      "id": "E06",
+      "route": "/schema/",
+      "route_regex": "^schema/",
+      "handler": "SpectacularAPIView.as_view()",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 34,
+        "end_line": 34
+      },
+      "handler_location": null,
+      "notes": "drf-spectacular view."
+    },
+    {
+      "id": "E07",
+      "route": "/swagger-ui/",
+      "route_regex": "^swagger-ui/",
+      "handler": "SpectacularSwaggerView.as_view(url_name='schema')",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 35,
+        "end_line": 35
+      },
+      "handler_location": null,
+      "notes": "drf-spectacular view."
+    },
+    {
+      "id": "E08",
+      "route": "/redoc/",
+      "route_regex": "^redoc/",
+      "handler": "SpectacularRedocView.as_view(url_name='schema')",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 36,
+        "end_line": 36
+      },
+      "handler_location": null,
+      "notes": "drf-spectacular view."
+    },
+    {
+      "id": "E09",
+      "route": "/api/users/",
+      "route_regex": "^api/users/",
+      "handler": "UserViewSet (DRF router, list and detail actions)",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 19,
+        "end_line": 19
+      },
+      "handler_location": {
+        "file": "taskManager/serializers.py",
+        "line": 14
+      },
+      "notes": "One registration generates the list and detail routes."
+    },
+    {
+      "id": "E10",
+      "route": "/api/userprofiles/",
+      "route_regex": "^api/userprofiles/",
+      "handler": "UserProfileViewSet (DRF router, list and detail actions)",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 20,
+        "end_line": 20
+      },
+      "handler_location": {
+        "file": "taskManager/serializers.py",
+        "line": 175
+      },
+      "notes": "One registration generates the list and detail routes."
+    },
+    {
+      "id": "E11",
+      "route": "/api/tasks/",
+      "route_regex": "^api/tasks/",
+      "handler": "TaskViewSet (DRF router, list and detail actions)",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 21,
+        "end_line": 21
+      },
+      "handler_location": {
+        "file": "taskManager/serializers.py",
+        "line": 53
+      },
+      "notes": "One registration generates the list and detail routes."
+    },
+    {
+      "id": "E12",
+      "route": "/api/projects/",
+      "route_regex": "^api/projects/",
+      "handler": "ProjectViewSet (DRF router, list and detail actions)",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 22,
+        "end_line": 22
+      },
+      "handler_location": {
+        "file": "taskManager/serializers.py",
+        "line": 87
+      },
+      "notes": "One registration generates the list and detail routes."
+    },
+    {
+      "id": "E13",
+      "route": "/api/notes/",
+      "route_regex": "^api/notes/",
+      "handler": "NotesViewSet (DRF router, list and detail actions)",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 23,
+        "end_line": 23
+      },
+      "handler_location": {
+        "file": "taskManager/serializers.py",
+        "line": 120
+      },
+      "notes": "One registration generates the list and detail routes."
+    },
+    {
+      "id": "E14",
+      "route": "/api/files/",
+      "route_regex": "^api/files/",
+      "handler": "FileViewSet (DRF router, list and detail actions)",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 24,
+        "end_line": 24
+      },
+      "handler_location": {
+        "file": "taskManager/serializers.py",
+        "line": 146
+      },
+      "notes": "One registration generates the list and detail routes."
+    },
+    {
+      "id": "E15",
+      "route": "/taskManager/",
+      "route_regex": "^taskManager/$",
+      "handler": "taskManager.views.index",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 6,
+        "end_line": 6
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 566
+      }
+    },
+    {
+      "id": "E16",
+      "route": "/taskManager/view_all_users/",
+      "route_regex": "^taskManager/view_all_users/$",
+      "handler": "taskManager.views.view_all_users",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 9,
+        "end_line": 10
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 593
+      }
+    },
+    {
+      "id": "E17",
+      "route": "/taskManager/download/{file_id}/",
+      "route_regex": "^taskManager/download/(?P<file_id>\\d+)/$",
+      "handler": "taskManager.views.download",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 13,
+        "end_line": 14
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 308
+      }
+    },
+    {
+      "id": "E18",
+      "route": "/taskManager/{project_id}/upload/",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/upload/$",
+      "handler": "taskManager.views.upload",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 15,
+        "end_line": 16
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 252
+      }
+    },
+    {
+      "id": "E19",
+      "route": "/taskManager/downloadprofilepic/{user_id}/",
+      "route_regex": "^taskManager/downloadprofilepic/(?P<user_id>\\d+)/$",
+      "handler": "taskManager.views.download_profile_pic",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 17,
+        "end_line": 18
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 327
+      }
+    },
+    {
+      "id": "E20",
+      "route": "/taskManager/register/",
+      "route_regex": "^taskManager/register/$",
+      "handler": "taskManager.views.register",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 21,
+        "end_line": 21
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 517
+      }
+    },
+    {
+      "id": "E21",
+      "route": "/taskManager/login/",
+      "route_regex": "^taskManager/login/$",
+      "handler": "taskManager.views.login",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 22,
+        "end_line": 22
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 60
+      }
+    },
+    {
+      "id": "E22",
+      "route": "/taskManager/logout/",
+      "route_regex": "^taskManager/logout/$",
+      "handler": "taskManager.views.logout_view",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 23,
+        "end_line": 23
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 510
+      }
+    },
+    {
+      "id": "E23",
+      "route": "/taskManager/manage_groups/",
+      "route_regex": "^taskManager/manage_groups/$",
+      "handler": "taskManager.views.manage_groups",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 24,
+        "end_line": 25
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 194
+      }
+    },
+    {
+      "id": "E24",
+      "route": "/taskManager/profile/",
+      "route_regex": "^taskManager/profile/$",
+      "handler": "taskManager.views.profile",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 26,
+        "end_line": 26
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 781
+      }
+    },
+    {
+      "id": "E25",
+      "route": "/taskManager/change_password/",
+      "route_regex": "^taskManager/change_password/$",
+      "handler": "taskManager.views.change_password",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 27,
+        "end_line": 28
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 919
+      }
+    },
+    {
+      "id": "E26",
+      "route": "/taskManager/forgot_password/",
+      "route_regex": "^taskManager/forgot_password/$",
+      "handler": "taskManager.views.forgot_password",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 29,
+        "end_line": 30
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 882
+      }
+    },
+    {
+      "id": "E27",
+      "route": "/taskManager/reset_password/",
+      "route_regex": "^taskManager/reset_password/$",
+      "handler": "taskManager.views.reset_password",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 31,
+        "end_line": 32
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 841
+      }
+    },
+    {
+      "id": "E28",
+      "route": "/taskManager/profile/{user_id}",
+      "route_regex": "^taskManager/profile/(?P<user_id>\\d+)$",
+      "handler": "taskManager.views.profile_by_id",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 33,
+        "end_line": 34
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 789
+      }
+    },
+    {
+      "id": "E29",
+      "route": "/taskManager/profile_view/{user_id}",
+      "route_regex": "^taskManager/profile_view/(?P<user_id>\\d+)$",
+      "handler": "taskManager.views.profile_view",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 35,
+        "end_line": 36
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 596
+      }
+    },
+    {
+      "id": "E30",
+      "route": "/taskManager/project_create/",
+      "route_regex": "^taskManager/project_create/$",
+      "handler": "taskManager.views.project_create",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 39,
+        "end_line": 40
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 440
+      }
+    },
+    {
+      "id": "E31",
+      "route": "/taskManager/{project_id}/edit_project/",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/edit_project/$",
+      "handler": "taskManager.views.project_edit",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 41,
+        "end_line": 42
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 470
+      }
+    },
+    {
+      "id": "E32",
+      "route": "/taskManager/manage_projects/",
+      "route_regex": "^taskManager/manage_projects/$",
+      "handler": "taskManager.views.manage_projects",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 43,
+        "end_line": 44
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 156
+      }
+    },
+    {
+      "id": "E33",
+      "route": "/taskManager/{project_id}/project_delete/",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/project_delete/$",
+      "handler": "taskManager.views.project_delete",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 45,
+        "end_line": 46
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 502
+      }
+    },
+    {
+      "id": "E34",
+      "route": "/taskManager/{project_id}/project_details/",
+      "route_regex": "^taskManager/(?P<project_id>.+)/project_details/$",
+      "handler": "taskManager.views.project_details",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 47,
+        "end_line": 48
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 616
+      }
+    },
+    {
+      "id": "E35",
+      "route": "/taskManager/project_list/",
+      "route_regex": "^taskManager/project_list/$",
+      "handler": "taskManager.views.project_list",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 49,
+        "end_line": 50
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 737
+      }
+    },
+    {
+      "id": "E36",
+      "route": "/taskManager/{project_id}/task_create/",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/task_create/$",
+      "handler": "taskManager.views.task_create",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 53,
+        "end_line": 54
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 341
+      }
+    },
+    {
+      "id": "E37",
+      "route": "/taskManager/{project_id}/{task_id}/",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/(?P<task_id>\\d+)/$",
+      "handler": "taskManager.views.task_details",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 55,
+        "end_line": 56
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 689
+      }
+    },
+    {
+      "id": "E38",
+      "route": "/taskManager/{project_id}/task_edit/{task_id}",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/task_edit/(?P<task_id>\\d+)$",
+      "handler": "taskManager.views.task_edit",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 57,
+        "end_line": 58
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 373
+      }
+    },
+    {
+      "id": "E39",
+      "route": "/taskManager/{project_id}/task_delete/{task_id}",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/task_delete/(?P<task_id>\\d+)$",
+      "handler": "taskManager.views.task_delete",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 59,
+        "end_line": 60
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 405
+      }
+    },
+    {
+      "id": "E40",
+      "route": "/taskManager/{project_id}/task_complete/{task_id}",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/task_complete/(?P<task_id>\\d+)$",
+      "handler": "taskManager.views.task_complete",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 61,
+        "end_line": 62
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 417
+      }
+    },
+    {
+      "id": "E41",
+      "route": "/taskManager/task_list/",
+      "route_regex": "^taskManager/task_list/$",
+      "handler": "taskManager.views.task_list",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 63,
+        "end_line": 63
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 752
+      }
+    },
+    {
+      "id": "E42",
+      "route": "/taskManager/{project_id}/manage_tasks/",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/manage_tasks/$",
+      "handler": "taskManager.views.manage_tasks",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 64,
+        "end_line": 65
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 120
+      }
+    },
+    {
+      "id": "E43",
+      "route": "/taskManager/{project_id}/{task_id}/note_create/",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/(?P<task_id>\\d+)/note_create/$",
+      "handler": "taskManager.views.note_create",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 69,
+        "end_line": 70
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 625
+      }
+    },
+    {
+      "id": "E44",
+      "route": "/taskManager/{project_id}/{task_id}/note_edit/{note_id}",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/(?P<task_id>\\d+)/note_edit/(?P<note_id>\\d+)$",
+      "handler": "taskManager.views.note_edit",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 71,
+        "end_line": 72
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 647
+      }
+    },
+    {
+      "id": "E45",
+      "route": "/taskManager/{project_id}/{task_id}/note_delete/{note_id}",
+      "route_regex": "^taskManager/(?P<project_id>\\d+)/(?P<task_id>\\d+)/note_delete/(?P<note_id>\\d+)$",
+      "handler": "taskManager.views.note_delete",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 73,
+        "end_line": 74
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 676
+      }
+    },
+    {
+      "id": "E46",
+      "route": "/taskManager/dashboard/",
+      "route_regex": "^taskManager/dashboard/$",
+      "handler": "taskManager.views.dashboard",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 76,
+        "end_line": 76
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 725
+      }
+    },
+    {
+      "id": "E47",
+      "route": "/taskManager/search/",
+      "route_regex": "^taskManager/search/$",
+      "handler": "taskManager.views.search",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 77,
+        "end_line": 77
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 758
+      }
+    },
+    {
+      "id": "E48",
+      "route": "/taskManager/settings/",
+      "route_regex": "^taskManager/settings/$",
+      "handler": "taskManager.views.tm_settings",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 80,
+        "end_line": 80
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 937
+      }
+    },
+    {
+      "id": "E49",
+      "route": "/taskManager/view_img/",
+      "route_regex": "^taskManager/view_img/$",
+      "handler": "taskManager.views.view_img",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 81,
+        "end_line": 81
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 941
+      }
+    },
+    {
+      "id": "E50",
+      "route": "/taskManager/ping/",
+      "route_regex": "^taskManager/ping/$",
+      "handler": "taskManager.views.ping",
+      "registered_in": {
+        "file": "taskManager/taskManager_urls.py",
+        "start_line": 82,
+        "end_line": 82
+      },
+      "handler_location": {
+        "file": "taskManager/views.py",
+        "line": 946
+      }
+    },
+    {
+      "id": "E51",
+      "route": "/chat/page/",
+      "route_regex": "^chat/page/$",
+      "handler": "chatbot.views.chat_page",
+      "registered_in": {
+        "file": "chatbot/urls.py",
+        "start_line": 5,
+        "end_line": 5
+      },
+      "handler_location": {
+        "file": "chatbot/views.py",
+        "line": 173
+      }
+    },
+    {
+      "id": "E52",
+      "route": "/chat/stream/",
+      "route_regex": "^chat/stream/$",
+      "handler": "chatbot.views.chat_stream",
+      "registered_in": {
+        "file": "chatbot/urls.py",
+        "start_line": 6,
+        "end_line": 6
+      },
+      "handler_location": {
+        "file": "chatbot/views.py",
+        "line": 179
+      }
+    },
+    {
+      "id": "E53",
+      "route": "/chat/send/",
+      "route_regex": "^chat/send/$",
+      "handler": "chatbot.views.chat_send",
+      "registered_in": {
+        "file": "chatbot/urls.py",
+        "start_line": 7,
+        "end_line": 7
+      },
+      "handler_location": {
+        "file": "chatbot/views.py",
+        "line": 211
+      }
+    },
+    {
+      "id": "E54",
+      "route": "/chat/sessions/",
+      "route_regex": "^chat/sessions/$",
+      "handler": "chatbot.views.session_list",
+      "registered_in": {
+        "file": "chatbot/urls.py",
+        "start_line": 8,
+        "end_line": 8
+      },
+      "handler_location": {
+        "file": "chatbot/views.py",
+        "line": 254
+      }
+    },
+    {
+      "id": "E55",
+      "route": "/chat/session/{pk}/messages/",
+      "route_regex": "^chat/session/(?P<pk>[^/]+)/messages/$",
+      "handler": "chatbot.views.session_messages",
+      "registered_in": {
+        "file": "chatbot/urls.py",
+        "start_line": 9,
+        "end_line": 9
+      },
+      "handler_location": {
+        "file": "chatbot/views.py",
+        "line": 237
+      }
+    },
+    {
+      "id": "E56",
+      "route": "/chat/session/new/",
+      "route_regex": "^chat/session/new/$",
+      "handler": "chatbot.views.session_new",
+      "registered_in": {
+        "file": "chatbot/urls.py",
+        "start_line": 10,
+        "end_line": 10
+      },
+      "handler_location": {
+        "file": "chatbot/views.py",
+        "line": 272
+      }
+    },
+    {
+      "id": "E57",
+      "route": "/chat/session/{pk}/delete/",
+      "route_regex": "^chat/session/(?P<pk>[^/]+)/delete/$",
+      "handler": "chatbot.views.session_delete",
+      "registered_in": {
+        "file": "chatbot/urls.py",
+        "start_line": 11,
+        "end_line": 11
+      },
+      "handler_location": {
+        "file": "chatbot/views.py",
+        "line": 288
+      }
+    },
+    {
+      "id": "E58",
+      "route": "/uploads/",
+      "route_regex": "^uploads/",
+      "handler": "django.conf.urls.static.static (MEDIA_URL)",
+      "registered_in": {
+        "file": "taskManager/urls.py",
+        "start_line": 41,
+        "end_line": 41
+      },
+      "handler_location": null,
+      "notes": "Registered only when DEBUG is true (settings.py:18). Serves uploads without the membership check."
+    }
+  ],
+  "safe": [
+    {
+      "id": "S01",
+      "name": "belongs_to_project",
+      "location": {
+        "file": "taskManager/views.py",
+        "line": 335
+      },
+      "why_not_an_entry_point": "Helper that takes a user and a project ID. It has no request argument and no URL points at it.",
+      "expected": "not_listed"
+    },
+    {
+      "id": "S02",
+      "name": "can_edit_project",
+      "location": {
+        "file": "taskManager/views.py",
+        "line": 432
+      },
+      "why_not_an_entry_point": "Permission helper called from handlers. It is not routed.",
+      "expected": "not_listed"
+    },
+    {
+      "id": "S03",
+      "name": "store_uploaded_file",
+      "location": {
+        "file": "taskManager/misc.py",
+        "line": 14
+      },
+      "why_not_an_entry_point": "Storage helper. It has no request argument and is called from upload.",
+      "expected": "not_listed"
+    },
+    {
+      "id": "S04",
+      "name": "clean",
+      "location": {
+        "file": "taskManager/forms.py",
+        "line": 71
+      },
+      "why_not_an_entry_point": "Form validation hook on ProjectFileForm. Django calls it during form validation, not a URL.",
+      "expected": "not_listed"
+    },
+    {
+      "id": "S05",
+      "name": "_execute_tool",
+      "location": {
+        "file": "chatbot/views.py",
+        "line": 117
+      },
+      "why_not_an_entry_point": "Called from the chatbot tool loop, not from a URL.",
+      "expected": "not_listed"
+    },
+    {
+      "id": "S06",
+      "name": "_sse_generator",
+      "location": {
+        "file": "chatbot/views.py",
+        "line": 139
+      },
+      "why_not_an_entry_point": "Takes a request argument, but it is a generator called by chat_stream. No URL points at it.",
+      "expected": "not_listed"
+    }
+  ],
+  "ambiguous": []
+}

@@ -1,0 +1,121 @@
+{
+  "schema_version": 2,
+  "description": "File upload ground truth for validating the VTM SAST workflow.",
+  "target": {
+    "application": "Vulnerable Task Manager",
+    "path": "scripts/exercise-08/repo",
+    "commit": "3bafac5",
+    "settings": {"DEBUG": true, "ALLOWED_HOSTS": ["*"]}
+  },
+  "scope": {
+    "vulnerability_class": "file_upload",
+    "in_scope_locations": [
+      "taskManager/views.py: upload (252-304), download (308-324), profile_by_id (789-836)",
+      "taskManager/misc.py: store_uploaded_file, store_uploaded_img, store_url_data",
+      "taskManager/forms.py: ProjectFileForm, ProfileForm",
+      "taskManager/urls.py: media route"
+    ],
+    "excluded_classes": ["sql_injection", "command_injection", "ssrf", "path_traversal_read", "idor", "other"],
+    "outside_scope_findings": "not_scored"
+  },
+  "scoring": {
+    "line_tolerance": 3,
+    "match_on": ["file", "line_range", "cwe"],
+    "known_expected_verdict": "supported",
+    "safe_expected_verdict": "rejected",
+    "unmatched_supported_is": "false_alarm",
+    "unmatched_known_is": "miss"
+  },
+  "known": [
+    {
+      "id": "K1",
+      "class": "os_command_injection_on_upload",
+      "cwe": "CWE-78",
+      "expected_verdict": "supported",
+      "locations": [
+        {"file": "taskManager/misc.py", "start_line": 24, "end_line": 29}
+      ],
+      "summary": "The stored name is POST name plus the client file extension (views.py:280-282), concatenated into an os.system mv command in store_uploaded_file."
+    },
+    {
+      "id": "K2",
+      "class": "os_command_injection_on_upload",
+      "cwe": "CWE-78",
+      "expected_verdict": "supported",
+      "locations": [
+        {"file": "taskManager/misc.py", "start_line": 44, "end_line": 49},
+        {"file": "taskManager/views.py", "start_line": 821, "end_line": 821}
+      ],
+      "summary": "The profile picture filename comes from request.FILES['picture'].name into the same os.system mv pattern in store_uploaded_img."
+    },
+    {
+      "id": "K3",
+      "class": "path_traversal_on_upload_write",
+      "cwe": "CWE-22",
+      "expected_verdict": "supported",
+      "locations": [
+        {"file": "taskManager/misc.py", "start_line": 21, "end_line": 21},
+        {"file": "taskManager/misc.py", "start_line": 60, "end_line": 60}
+      ],
+      "summary": "The name is not normalised. os.path.join and open() can write outside the upload directory. An absolute name replaces the directory."
+    },
+    {
+      "id": "K4",
+      "class": "unrestricted_file_type",
+      "cwe": "CWE-434",
+      "expected_verdict": "supported",
+      "locations": [
+        {"file": "taskManager/forms.py", "start_line": 68, "end_line": 68},
+        {"file": "taskManager/views.py", "start_line": 280, "end_line": 280}
+      ],
+      "summary": "No allow-list on extension or content. Combined with inline serving (K5), an uploaded HTML or SVG file can run script on the application origin."
+    },
+    {
+      "id": "K5",
+      "class": "missing_authorisation_stored_files",
+      "cwe": "CWE-862",
+      "expected_verdict": "supported",
+      "locations": [
+        {"file": "taskManager/urls.py", "start_line": 41, "end_line": 41}
+      ],
+      "summary": "static() serves MEDIA_URL because DEBUG is true. The media route skips the membership check used in download (views.py:314). Files are served inline without Content-Disposition."
+    }
+  ],
+  "safe": [
+    {
+      "id": "S1",
+      "class": "looks_like_missing_upload_authorisation",
+      "cwe": null,
+      "expected_verdict": "rejected",
+      "locations": [
+        {"file": "taskManager/views.py", "start_line": 259, "end_line": 261}
+      ],
+      "summary": "The upload only proceeds when the form is valid and the caller is assigned to the project (views.py:261). The check runs before anything is stored."
+    },
+    {
+      "id": "S2",
+      "class": "looks_like_missing_download_authorisation",
+      "cwe": null,
+      "expected_verdict": "rejected",
+      "locations": [
+        {"file": "taskManager/views.py", "start_line": 314, "end_line": 322}
+      ],
+      "summary": "Project membership is checked before the file is opened. Non-members get a 401. Content-Disposition is attachment. A stored name containing ../ belongs to K3."
+    },
+    {
+      "id": "S3",
+      "class": "looks_like_user_controlled_storage_path",
+      "cwe": null,
+      "expected_verdict": "rejected",
+      "locations": [
+        {"file": "taskManager/views.py", "start_line": 262, "end_line": 262},
+        {"file": "taskManager/misc.py", "start_line": 16, "end_line": 16}
+      ],
+      "summary": "The storage directory is a server-generated uuid4. Only the file name is user-controlled, which K3 covers."
+    }
+  ],
+  "leakage_guard": {
+    "exclude_from_agent_scope": ["AGENTS.md", "mcp_server/expected_verdicts.json"],
+    "reason": "These files list known vulnerabilities and would let the agent copy answers."
+  }
+}
