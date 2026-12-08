@@ -31,7 +31,9 @@ FILE_TOOLS = ("ls", "read_file", "glob", "grep")
 
 STAGES = {
     "discovery": StageSettings(
-        limits=StageLimits(model_calls=6, tool_calls=16, seconds=180),
+        # Raised from 6/16/180 s: the first real run spent 15 calls on the core sweep and setup reads
+        # and failed before reading the views (tool_limit after 3 turns, about 38 s per turn).
+        limits=StageLimits(model_calls=8, tool_calls=30, seconds=420),
         tools=FILE_TOOLS,
         skills=("application-discovery", "django-security"),
         prompt="discovery.md",
@@ -61,9 +63,15 @@ MAX_VERIFICATION_TASKS = 6
 RECURSION_LIMIT = 40
 
 
+def default_vtm_dir() -> Path:
+    """The vtm submodule (git submodule update --init vtm), else a clone next to this repository."""
+    submodule = PROJECT_DIR / "vtm"
+    return submodule if (submodule / "manage.py").is_file() else PROJECT_DIR.parent / "vtm"
+
+
 @dataclass
 class RunSettings:
-    vtm_dir: Path = field(default_factory=lambda: Path(os.getenv("VTM_DIR", PROJECT_DIR.parent / "vtm")).resolve())
+    vtm_dir: Path = field(default_factory=lambda: Path(os.getenv("VTM_DIR", default_vtm_dir())).resolve())
     model: str = field(default_factory=lambda: os.getenv("WORKFLOW_MODEL", DEFAULT_MODEL))
     output_dir: Path = field(default_factory=lambda: Path(os.getenv(
         "WORKFLOW_OUTPUT_DIR",

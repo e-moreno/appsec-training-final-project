@@ -79,12 +79,55 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(record["error"], "unauthorized_tool")
         self.assertEqual(record["tool_requests"][0]["status"], "rejected")
 
-    def test_tool_budget_is_enforced_before_any_call_runs(self):
+    def test_over_budget_turn_runs_nothing_and_gets_one_answer_turn(self):
+        tight = replace(DISCOVERY, limits=StageLimits(model_calls=4, tool_calls=2, seconds=60))
+        artifact, record, model = run([
+            tool_calls(("read_file", {"file_path": "/app/views.py"})),
+            tool_calls(("read_file", {"file_path": "/app/urls.py"}), ("grep", {"pattern": "FILES"})),
+            reply(inventory(cite_line=5)),
+        ], settings=tight)
+        self.assertEqual(record["status"], "complete", record)
+        self.assertTrue(record["budget_overrun"])
+        self.assertEqual(record["model_invocations"], 3)
+        self.assertEqual([t["status"] for t in record["tool_requests"]], ["ok", "rejected", "rejected"])
+        self.assertEqual(record["tool_requests"][1]["error_category"], "tool_limit")
+        self.assertEqual([r["file"] for r in record["reads"]], ["app/views.py"])  # nothing from the rejected batch
+        self.assertEqual(len(model.offered), 2)  # the answer turn is offered no tools
+
+    def test_over_budget_answer_still_faces_citation_checks(self):
         tight = replace(DISCOVERY, limits=StageLimits(model_calls=3, tool_calls=1, seconds=60))
-        _, record, _ = run([tool_calls(("read_file", {"file_path": "/app/views.py"}),
-                                       ("read_file", {"file_path": "/app/urls.py"}))], settings=tight)
-        self.assertEqual(record["error"], "tool_limit")
+        _, record, _ = run([
+            tool_calls(("read_file", {"file_path": "/app/views.py"}), ("read_file", {"file_path": "/app/urls.py"})),
+            reply(inventory(cite_line=5)),
+        ], settings=tight)
+        self.assertTrue(record["budget_overrun"])
         self.assertEqual(record["reads"], [])
+        self.assertEqual(record["error"], "unsupported_reference")
+
+    def test_empty_answer_turn_is_retried_once_with_a_user_prompt(self):
+        from langchain_core.messages import AIMessage
+
+        class Recording(ScriptedModel):
+            last_messages: list = []
+
+            def _generate(self, messages, *args, **kwargs):
+                self.last_messages.append(messages[-1])
+                return super()._generate(messages, *args, **kwargs)
+
+        tight = replace(DISCOVERY, limits=StageLimits(model_calls=4, tool_calls=2, seconds=60))
+        model = Recording(responses=[
+            tool_calls(("read_file", {"file_path": "/app/views.py"})),
+            tool_calls(("read_file", {"file_path": "/app/urls.py"}), ("grep", {"pattern": "FILES"})),
+            AIMessage(content="", response_metadata={"finish_reason": "stop"}),   # reasoning only, no text
+            reply(inventory(cite_line=5)),
+        ])
+        _, record = run_agent_stage("discovery", tight, UploadInventory, model=model,
+                                    repo_dir=fake_repo(), payload=PAYLOAD)
+        self.assertEqual(record["status"], "complete", record)
+        self.assertEqual((record["model_invocations"], record["empty_answer_retries"]), (4, 1))
+        self.assertEqual(model.last_messages[-1].type, "human")
+        self.assertIn("evidence window is closed", model.last_messages[-1].content)
+        self.assertEqual(record["turn_usage"][-1]["finish_reason"], "stop")
 
     def test_last_model_turn_gets_no_tools(self):
         tight = replace(DISCOVERY, limits=StageLimits(model_calls=2, tool_calls=8, seconds=60))
@@ -96,6 +139,25 @@ class HarnessTests(unittest.TestCase):
         # The last turn is offered no tools (LangChain then skips bind_tools entirely).
         self.assertEqual(len(model.offered), 1)
         self.assertNotEqual(model.offered[0], [])
+
+    def test_each_tool_turn_is_told_its_remaining_budget(self):
+        class Recording(ScriptedModel):
+            systems: list = []
+
+            def _generate(self, messages, *args, **kwargs):
+                self.systems.append(messages[0].content)
+                return super()._generate(messages, *args, **kwargs)
+
+        tight = replace(DISCOVERY, limits=StageLimits(model_calls=3, tool_calls=5, seconds=60))
+        model = Recording(responses=[
+            tool_calls(("read_file", {"file_path": "/app/views.py"}), ("read_file", {"file_path": "/app/urls.py"})),
+            reply(inventory(cite_line=5)),
+        ])
+        _, record = run_agent_stage("discovery", tight, UploadInventory, model=model,
+                                    repo_dir=fake_repo(), payload=PAYLOAD)
+        self.assertEqual(record["status"], "complete", record)
+        self.assertIn("5 tool calls left, 1 turn(s) with tools after this one", model.systems[0])
+        self.assertIn("3 tool calls left, 0 turn(s) with tools after this one", model.systems[1])
 
     def test_incomplete_status_and_invalid_json_are_distinct_failures(self):
         _, record, _ = run([reply({**inventory(), "status": "incomplete"})])

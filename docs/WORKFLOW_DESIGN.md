@@ -73,7 +73,7 @@ These came from debugging the Exercise 08 runs and are written into every stage 
 | Job | Map every route that leads to upload handling, with the full path, the view, the storage helpers it calls, and the relevant settings. |
 | Agent | `create_deep_agent` with the `sast_scope` read-only backend rooted at the VTM checkout, tools `ls`, `read_file`, `glob`, `grep`; skills `application-discovery` and `django-security` mounted at `/skills/`. |
 | Input | Task text, the repository root and `ROOT_URLCONF`. No pre-selected files: the agent explores the application itself (a project requirement). |
-| Limits (Python) | ≤ 6 model calls, ≤ 16 tool calls, ≤ 180 s. |
+| Limits (Python) | ≤ 8 model calls, ≤ 30 tool calls, ≤ 420 s (raised from 6 / 16 / 180 s after the first real run ran out of tool calls before reading the views). The harness tells the model its remaining budget each turn. A turn that asks for more calls than remain runs none of them; the model gets one answer turn without tools, and the record sets `budget_overrun` (counted in metrics). |
 | Output | `UploadInventory` |
 
 ```python
@@ -255,4 +255,4 @@ The answer key is small (3 + 1) and written by us from the same code the workflo
 5. One live run with a single entry point, then the full baseline (3 runs), then the chosen change (3 runs).
 6. Fill in the security assessment and engineering retrospective templates from the run records.
 
-**Budget per run (upper bound):** discovery 6 + verification 6 × 3 + reporting 2 = **26 model calls**; 3 runs × 2 configurations ≈ 160 calls.
+**Budget per run (upper bound):** discovery 8 + verification 6 × 3 + reporting 2 = **28 model calls**; 3 runs × 2 configurations ≈ 170 calls.

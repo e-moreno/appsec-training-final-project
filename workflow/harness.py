@@ -25,7 +25,7 @@ from deepagents.backends import CompositeBackend, StateBackend
 from deepagents.middleware.filesystem import FilesystemMiddleware
 from langchain.agents.middleware import AgentMiddleware
 from langchain.agents.middleware.types import ExtendedModelResponse
-from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.errors import GraphRecursionError
 from pydantic import ValidationError
 
@@ -55,7 +55,7 @@ def new_record(stage):
     return {
         "stage": stage, "started_at": timestamp(), "status": "running", "error": None, "details": None,
         "model_invocations": 0, "turn_usage": [], "tool_requests": [], "reads": [],
-        "final_message": None, "artifact": None, "seconds": None,
+        "final_message": None, "artifact": None, "seconds": None, "budget_overrun": False,
     }
 
 
@@ -69,6 +69,18 @@ def finish(record, started, *, error=None, details=None, artifact=None):
 
 
 # ---- Budget and tool policy ----------------------------------------------------------------------
+
+CLOSED = ("The evidence window is closed. "
+          "Return the final JSON object now using only the evidence you gathered.")
+
+
+class BudgetOverrun(Exception):
+    """A turn asked for more tool calls than remain. None of them run; the stage gets one answer turn."""
+
+    def __init__(self, proposed):
+        self.proposed = proposed
+        super().__init__("tool_limit")
+
 
 class BoundedStage(AgentMiddleware):
     """Count and limit model and tool calls; allow only the stage's tools; record every call."""
@@ -92,21 +104,77 @@ class BoundedStage(AgentMiddleware):
         tools = [] if last_turn or not room else [
             tool for tool in request.tools if getattr(tool, "name", None) in self.allowed
         ]
-        system = request.system_message
-        if self.allowed and not tools and system is not None:
-            system = SystemMessage(content=system.text + "\n\nThe evidence window is closed. "
-                                   "Return the final JSON object now using only the evidence you gathered.")
+        if self.allowed and not tools:
+            return self.answer_turn(request, handler)
+        system = self.with_note(request.system_message, self.budget_note()) if tools else request.system_message
         self.record["model_invocations"] += 1
         result = handler(request.override(tools=tools, system_message=system))
+        try:
+            self.inspect(result, tools)
+        except BudgetOverrun as overrun:
+            # Run none of the batch (never a valid-looking subset), but keep the evidence already read:
+            # replace this reply with an answer turn without tools. A turn with tools is never the last
+            # model call, so a turn is always left; the check in answer_turn is defensive.
+            self.record_rejected(overrun.proposed, "tool_limit")
+            self.record["budget_overrun"] = True
+            return self.answer_turn(request, handler, failure="tool_limit")
+        self.check_time()
+        return result
+
+    def answer_turn(self, request, handler, failure="model_limit"):
+        """A turn without tools that must return the final answer.
+
+        The instruction is also sent as a user message: after a tool result, some models (seen with
+        DeepSeek) only reason and return no text when the only prompt is a system-prompt note. An empty
+        reply is retried once if a model call is left; anything else is returned for the normal checks.
+        """
+        closed = request.override(
+            tools=[], system_message=self.with_note(request.system_message, CLOSED),
+            messages=[*request.messages, HumanMessage(content=CLOSED)],
+        )
+        for attempt in range(2):
+            if self.record["model_invocations"] >= self.limits.model_calls:
+                raise StageFailure(failure)
+            self.check_time()
+            self.record["model_invocations"] += 1
+            result = handler(closed)
+            self.inspect(result, [])
+            reply = self.reply_of(result)
+            if attempt or reply is None or reply.tool_calls or reply.text.strip():
+                break
+            self.record["empty_answer_retries"] = self.record.get("empty_answer_retries", 0) + 1
+        self.check_time()
+        return result
+
+    @staticmethod
+    def reply_of(result):
+        response = result.model_response if isinstance(result, ExtendedModelResponse) else result
+        messages = [response] if isinstance(response, AIMessage) else response.result
+        replies = [m for m in messages if isinstance(m, AIMessage)]
+        return replies[-1] if replies else None
+
+    @staticmethod
+    def with_note(system, note):
+        return SystemMessage(content=system.text + "\n\n" + note) if system is not None else SystemMessage(content=note)
+
+    def inspect(self, result, tools):
         response = result.model_response if isinstance(result, ExtendedModelResponse) else result
         messages = [response] if isinstance(response, AIMessage) else response.result
         for message in messages:
             if isinstance(message, AIMessage):
-                if message.usage_metadata:
-                    self.record["turn_usage"].append(dict(message.usage_metadata))
+                usage = dict(message.usage_metadata or {})
+                usage["finish_reason"] = (message.response_metadata or {}).get("finish_reason")
+                self.record["turn_usage"].append(usage)
                 self.check_tool_turn(message, offered={tool.name for tool in tools})
-        self.check_time()
-        return result
+
+    def budget_note(self):
+        """The model cannot count reliably, and an over-budget turn fails the stage, so say what is left."""
+        calls_left = self.limits.tool_calls - len(self.record["tool_requests"])
+        # Called before this turn is counted; the last of model_calls turns is offered no tools.
+        tool_turns_left = max(self.limits.model_calls - self.record["model_invocations"] - 2, 0)
+        return (f"Budget: {calls_left} tool calls left, {tool_turns_left} turn(s) with tools after this one, "
+                "then a final turn with no tools. If a turn requests more tool calls than are left, none of "
+                "them run and you must answer at once with the evidence you already have.")
 
     def check_tool_turn(self, message, offered):
         proposed = [*message.tool_calls, *message.invalid_tool_calls]
@@ -117,14 +185,17 @@ class BoundedStage(AgentMiddleware):
         if any(call.get("name") not in offered for call in proposed):
             self._reject(proposed, "unauthorized_tool")
         if len(proposed) > self.limits.tool_calls - len(self.record["tool_requests"]):
-            self._reject(proposed, "tool_limit")
+            raise BudgetOverrun(proposed)
 
-    def _reject(self, proposed, category):
-        # Do not execute a valid-looking subset of a rejected batch.
+    def record_rejected(self, proposed, category):
         self.record["tool_requests"].extend(
             {"name": call.get("name"), "arguments": call.get("args"), "status": "rejected",
              "error_category": category} for call in proposed
         )
+
+    def _reject(self, proposed, category):
+        # Do not execute a valid-looking subset of a rejected batch.
+        self.record_rejected(proposed, category)
         raise StageFailure(category)
 
     def wrap_tool_call(self, request, handler):
